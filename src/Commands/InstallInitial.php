@@ -12,7 +12,7 @@ class InstallInitial extends CommandLineInstallSQL implements ICommandline
     {
         return dirname(__DIR__, 1);
     }
-    public static $shortName  = 'votemanager-application';
+    public static $shortName  = 'votemanager-application-initial';
     public static $files = [
         'install/page.sql' => 'insert initial pages and middleware and initial wahlgruppen and unterwahlgruppen'
     ];
