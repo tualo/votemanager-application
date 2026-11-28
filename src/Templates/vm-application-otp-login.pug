@@ -13,7 +13,10 @@ if (empty(cms.session.get('vm_application_state')))
     - cms.session.set('vm_application_state','wait_for_mail_address')
 
 if (cms.session.get('vm_application_state')=='wait_for_mail_address')
-    if (!empty(cms.request('email')))
+    //- Nur auf explizites Absenden des Login-Formulars reagieren (action=login):
+    //- $_REQUEST kann je nach PHP-Konfiguration auch Cookies enthalten; ein
+    //- fremdes "email"-Cookie darf keinen Code-Versand auslösen.
+    if ((cms.request('action')=='login') && (!empty(cms.request('email'))))
         - var rate_limit_record = dstable('mail_otp_rate_limit').f('login','eq',cms.request('email')).getSingle()
         if empty(rate_limit_record)
             - dstable('mail_otp_rate_limit').insert({ 'login': cms.request('email'), 'error_count': 0, 'last_mail_send': '2000-01-01 00:00:00' })
