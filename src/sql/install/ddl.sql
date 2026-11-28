@@ -74,3 +74,42 @@ create table if not exists `vm_application` (
     `form` json not null,
     primary key (`email`)
 );
+/* ds-Registrierung: ohne diese Metadaten laufen dstable()-Lese-/Schreibzugriffe
+   aus den CMS-Templates ins Leere (entspricht dem Backoffice-"DDL-Refresh") */
+call fill_ds('mail_otp_rate_limit');
+call fill_ds_column('mail_otp_rate_limit');
+call fill_ds('vm_application_states');
+call fill_ds_column('vm_application_states');
+call fill_ds('vm_application_wahlgruppen');
+call fill_ds_column('vm_application_wahlgruppen');
+call fill_ds('vm_application_unterwahlgruppen');
+call fill_ds_column('vm_application_unterwahlgruppen');
+call fill_ds_reference_table('vm_application_unterwahlgruppen');
+call fill_ds('vm_application_funktionen');
+call fill_ds_column('vm_application_funktionen');
+call fill_ds('vm_application_beschaeftigte');
+call fill_ds_column('vm_application_beschaeftigte');
+call fill_ds('vm_application_bezirke');
+call fill_ds_column('vm_application_bezirke');
+call fill_ds('vm_application');
+call fill_ds_column('vm_application');
+call fill_ds_reference_table('vm_application');
+
+/* Zugriffsrechte für den CMS-Web-Benutzer (Rolle public-cms) und das Backoffice */
+insert ignore into ds_access (`role`, `table_name`, `read`, `write`, `delete`, `append`, `existsreal`) values
+('administration', 'mail_otp_rate_limit', 1, 1, 1, 1, 1),
+('public-cms', 'mail_otp_rate_limit', 1, 1, 0, 1, 1),
+('administration', 'vm_application_states', 1, 1, 1, 1, 1),
+('public-cms', 'vm_application_states', 1, 0, 0, 0, 1),
+('administration', 'vm_application_wahlgruppen', 1, 1, 1, 1, 1),
+('public-cms', 'vm_application_wahlgruppen', 1, 0, 0, 0, 1),
+('administration', 'vm_application_unterwahlgruppen', 1, 1, 1, 1, 1),
+('public-cms', 'vm_application_unterwahlgruppen', 1, 0, 0, 0, 1),
+('administration', 'vm_application_funktionen', 1, 1, 1, 1, 1),
+('public-cms', 'vm_application_funktionen', 1, 0, 0, 0, 1),
+('administration', 'vm_application_beschaeftigte', 1, 1, 1, 1, 1),
+('public-cms', 'vm_application_beschaeftigte', 1, 0, 0, 0, 1),
+('administration', 'vm_application_bezirke', 1, 1, 1, 1, 1),
+('public-cms', 'vm_application_bezirke', 1, 0, 0, 0, 1),
+('administration', 'vm_application', 1, 1, 1, 1, 1),
+('public-cms', 'vm_application', 1, 1, 0, 1, 1);

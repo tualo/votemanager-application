@@ -1,67 +1,24 @@
-//- Ablaufsteuerung des Kandidatenportals.
+//- Ablaufsteuerung des Kandidatenportals (Bewerbung).
 //- Zustände (Session vm_application_state):
 //-   wait_for_mail_address -> wait_for_pin_input -> wait_for_formdata
-//- Wird von vm-application.pug eingebunden; Branding/Mail-Einstellungen
-//- kommen aus vm-application-config.pug.
+//- Der OTP-Login selbst liegt im gemeinsamen Partial vm-application-otp-login.pug
+//- (wird auch vom Paket votemanager-candidates genutzt).
 - var warnings = []
 - var infos = []
 - var formdata = {}
 //- true, wenn der Datensatz eingereicht (Status 1) und damit gesperrt ist
 - var formLocked = false
 
-if (cms.request('action')=='logout')
-    - cms.session.set('vm_application_state','wait_for_mail_address')
+include vm-application-otp-login
 
-if (empty(cms.session.get('vm_application_state')))
-    - cms.session.set('vm_application_state','wait_for_mail_address')
+//- Direkt nach erfolgreichem Login: Bewerbungsdatensatz sicherstellen
+if (otpJustVerified)
+    - formdata = json_decode(dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('form'), true)
+    - if (empty(formdata))
+        - dstable('vm_application').insert({ 'email': cms.session.get('vm_application_email'), 'state': -1, 'form': json_encode({})})
+        - formdata = {}
 
-if (cms.session.get('vm_application_state')=='wait_for_mail_address')
-    if (!empty(cms.request('email')))
-        - var rate_limit_record = dstable('mail_otp_rate_limit').f('login','eq',cms.request('email')).getSingle()
-        if empty(rate_limit_record)
-            - dstable('mail_otp_rate_limit').insert({ 'login': cms.request('email'), 'error_count': 0, 'last_mail_send': '2000-01-01 00:00:00' })
-            - rate_limit_record = dstable('mail_otp_rate_limit').f('login','eq',cms.request('email')).getSingle()
-
-        if ((!empty(rate_limit_record)) && (rate_limit_record.error_count > 3))
-            - warnings.push('Ein Login für diese Email ist derzeit nicht möglich - bitte versuchen Sie es zu einem späteren Zeitpunkt.')
-        //- Rate-Limit: frühestens alle 5 Minuten eine neue Code-Mail je Adresse
-        else if ((!empty(rate_limit_record)) && (strtotime(rate_limit_record.last_mail_send) > strtotime('-5 minutes')))
-            - warnings.push('Ein Login für diese Email ist derzeit nicht möglich - bitte versuchen Sie es zu einem späteren Zeitpunkt.')
-        else 
-            
-            - cms.session.set('vm_application_state','wait_for_pin_input')
-            - cms.session.set('vm_application_random_pin',rand(100000, 999999))
-            - cms.session.set('vm_application_email',cms.request('email'))
-
-            - var mailhtml = cms.pug().render('vm-application-otp-mail',{ "pin": cms.session.get('vm_application_random_pin')})
-            - var mailtext = strip_tags(mailhtml)
-            - dstable('mail_otp_rate_limit').update({ 'login': cms.request('email'), 'error_count': 0, 'last_mail_send': date('Y-m-d H:i:s',time()) })
-            //- Mail-Versand: bewusst zentral an genau dieser einen Stelle.
-            //- Soll später ein anderes Mailsystem (z.B. msgraph-mail) verwendet
-            //- werden, wird hier cms.spoolerHtml ausgetauscht (siehe dev-docs).
-            //- Prüfen, ob die Funktion spoolerHtml verfügbar ist, bevor die Mail versendet wird.
-            - cms.spoolerHtml(vmMailOtpSubject,vmMailFrom,cms.session.get('vm_application_email'),mailtext,mailhtml)
-
-else if (cms.session.get('vm_application_state')=='wait_for_pin_input')
-
-    if (!empty(cms.request('pin')))
-        if ( (cms.request('action')=='verify') && (cms.request('pin')==cms.session.get('vm_application_random_pin')) )
-            - cms.session.set('vm_application_state','wait_for_formdata')
-            - formdata = json_decode(dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('form'), true)
-            - if (empty(formdata))
-                - dstable('vm_application').insert({ 'email': cms.session.get('vm_application_email'), 'state': -1, 'form': json_encode({})})
-                - formdata = {}
-        else
-            - var last_count = dstable('mail_otp_rate_limit').f('login','eq',cms.session.get('vm_application_email')).getSingleValue('error_count');
-            if last_count===false
-                - cms.session.set('vm_application_state','wait_for_mail_address')
-            else if last_count > 3
-                - warnings.push('Der Bestätigungscode ist nicht korrekt. Melden Sie sich neu an')
-                - cms.session.set('vm_application_state','wait_for_mail_address')
-            else
-                - dstable('mail_otp_rate_limit').update({ 'login': cms.session.get('vm_application_email'), 'error_count': last_count + 1 })
-                - warnings.push('Der Bestätigungscode ist nicht korrekt. Bitte versuchen Sie es erneut.')
-else if (cms.session.get('vm_application_state')=='wait_for_formdata')
+if (cms.session.get('vm_application_state')=='wait_for_formdata')
     //- Bearbeitungssperre: Status 1 = Eingereicht -> keine Änderungen zulassen,
     //- bis die Kammer die Kandidatur angenommen hat (Status 2).
     - var vmRecordState = dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('state')
@@ -102,7 +59,7 @@ else if (cms.session.get('vm_application_state')=='wait_for_formdata')
         - fields['datenschutz_kenntnis'] = cms.request('datenschutz_kenntnis')
         - fields['einwilligung_veroeffentlichung'] = cms.request('einwilligung_veroeffentlichung')
 
-        //- Status: -1 = Entwurf, 0 = Anfrage (eingereicht), siehe vm_application_states
+        //- Status: -1 = Entwurf, 1 = Eingereicht, siehe vm_application_states
         - var newState = 0
         if (cms.request('action')=='Entwurf')
             - newState = -1
