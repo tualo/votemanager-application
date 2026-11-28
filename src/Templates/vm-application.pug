@@ -1,0 +1,22 @@
+extends vm-application-wrapper
+
+block content
+
+    include vm-application-logic
+
+    section.card
+        p.card__eyebrow #{vmEyebrow}
+
+        each warning in warnings
+            p.form-warning #{warning}
+        each info in infos
+            p.form-info #{info}
+
+        if (cms.session.get('vm_application_state')=='wait_for_mail_address')
+            include vm-application-mail-form
+
+        if (cms.session.get('vm_application_state')=='wait_for_pin_input')
+            include vm-application-otp-form
+
+        if (cms.session.get('vm_application_state')=='wait_for_formdata')
+            include vm-application-main-form

@@ -1,0 +1,36 @@
+//- Zentrale Konfiguration des Kandidatenportals (Branding + Mail).
+//- Dieses Template wird bei der Installation in die Datenbank (ds_pug_templates)
+//- geschrieben und dort vom Administrator an das jeweilige Projekt angepasst.
+//- Farben werden separat in der scss-Datei vm-application/_variables.scss gepflegt.
+
+//- Seitentitel und Portal-Texte
+- var vmPortalTitle = 'Kandidatenportal | Wahl 2027'
+- var vmEyebrow = 'Kandidatur zur Wahl 2027'
+- var vmWahlName = 'Wahl 2027'
+- var vmThemeColor = '#012642'
+
+//- Logo im Kopf- und Fußbereich
+- var vmLogoUrl = 'https://wvd-dialog-marketing.de/typo3conf/ext/wvd_template/Resources/Public/Icons/Logos/WVD_Logo_RGB_negativ.svg'
+- var vmLogoAlt = 'WVD Dialog Marketing'
+- var vmLogoLink = 'https://wvd-dialog-marketing.de/'
+- var vmLogoWidth = 295
+- var vmLogoHeight = 56
+
+//- Kampagnen-Schriftzug rechts im Kopfbereich (leer lassen zum Ausblenden)
+- var vmBadgeLine1 = 'Nur mit dir.'
+- var vmBadgeLine2 = 'IHK-Wahl 2027'
+
+//- Fußbereich
+- var vmFooterCompany = 'WVD Dialog Marketing GmbH'
+- var vmFooterLinks = [{ 'label': 'Impressum', 'href': 'https://wvd-dialog-marketing.de/impressum' }, { 'label': 'Datenschutz', 'href': 'https://wvd-dialog-marketing.de/datenschutz' }]
+
+//- Formular-Ziel (Pfad der CMS-Seite, auf der das Portal eingebunden ist)
+- var vmFormAction = './kandidaten'
+
+//- Button-Beschriftungen im Kandidaturformular
+- var vmDraftLabel = 'Speichern'
+- var vmSubmitLabel = 'Übermitteln an IHK'
+
+//- Mail-Versand (Bestätigungscode)
+- var vmMailFrom = 'ich-hab-es-vergessen@ihk-wahl-berlin.de'
+- var vmMailOtpSubject = 'Ihr IHK Zugangs-PIN'

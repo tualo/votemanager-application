@@ -1,0 +1,30 @@
+include vm-application-config
+doctype html
+block config
+    - var pageTitle = vmPortalTitle
+html(lang='de')
+    head
+        meta(charset='utf-8')
+        meta(name='viewport', content='width=device-width, initial-scale=1')
+        meta(name='theme-color', content=vmThemeColor)
+        title #{pageTitle}
+        link(rel='stylesheet', href='./scss/vm.application.min.css')
+        block js
+    body
+        header.site-header
+            .site-header__inner
+                a(href=vmLogoLink, title=vmLogoAlt)
+                    img.site-logo(src=vmLogoUrl, width=vmLogoWidth, height=vmLogoHeight, alt=vmLogoAlt)
+                if ((vmBadgeLine1 != '') || (vmBadgeLine2 != ''))
+                    p.site-badge
+                        | #{vmBadgeLine1}
+                        br
+                        | #{vmBadgeLine2}
+        main.page-main
+            block content
+        footer.site-footer
+            .site-footer__inner
+                p #{vmFooterCompany}
+                p
+                    each footerLink in vmFooterLinks
+                        a(href=footerLink.href) #{footerLink.label}

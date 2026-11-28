@@ -1,0 +1,11 @@
+h1 Herzlich willkommen
+p.card__intro beim Formular zur Einreichung ihrer Bewerbung zur Kandidatur bei der #{vmWahlName}
+p.card__intro
+    | Um zum Formular zu gelangen, melden Sie sich bitte mit Ihrer E-Mail-Adresse an,
+    br
+    | im Anschluss wird Ihnen ein Zugangs PIN gemailt.
+form(method='post', action=vmFormAction)
+    .form-field
+        label(for='email') Ihre E-Mail-Adresse die Sie zur Bearbeitung Ihrer Angaben und den weiteren Austausch zu Ihrer Bewerbung verwenden möchten:
+        input#email(type='email', name='email', placeholder='muster@mail.de', autocomplete='email', required, autofocus)
+    button.button(type='submit') Bestätigungscode anfordern

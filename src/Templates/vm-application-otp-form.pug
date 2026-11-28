@@ -1,0 +1,7 @@
+h1 Code bestätigen
+p.card__intro Wir haben Ihnen einen sechsstelligen Bestätigungscode per E-Mail gesendet.
+form(method='post', action=vmFormAction)
+    .form-field.form-field--narrow
+        label(for='pin') Bestätigungscode
+        input#pin(type='text', name='pin', placeholder='000000', inputmode='numeric', autocomplete='one-time-code', maxlength='6', required, autofocus)
+    button.button(type='submit') Code bestätigen

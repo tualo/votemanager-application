@@ -1,0 +1,6 @@
+/*
+ * Einstiegspunkt für das Kandidatenportal (votemanager-application).
+ * Wird über /scss/vm.application.min.css ausgeliefert (Paket tualo/sass).
+ */
+@use 'vm-application/layout';
+@use 'vm-application/form';

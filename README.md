@@ -1,1 +1,167 @@
 # votemanager-application
+
+Meta-Paket für das tualo-CMS: stellt die Pug-Templates und SCSS-Dateien für eine
+**Kandidaten-Bewerbungsplattform** (Kandidatenportal) bereit. Kandidatinnen und
+Kandidaten melden sich mit ihrer E-Mail-Adresse an, erhalten einen Bestätigungscode
+(OTP) per Mail und können anschließend ihre Kandidatur als Entwurf speichern oder
+einreichen.
+
+Entwicklungs-/Entscheidungsdokumentation: siehe [dev-docs/](dev-docs/),
+Screendesign: siehe [dev-preview/](dev-preview/).
+
+---
+
+# Admin-Anleitung
+
+## 1. Installation
+
+Paket per Composer in die Installation aufnehmen:
+
+```bash
+composer require tualo/votemanager-application
+```
+
+Danach das komplette Setup für einen Mandanten ausführen:
+
+```bash
+./tm votemanager-application --client=<MANDANT>
+```
+
+Das Setup führt u.a. die folgenden paket-eigenen Commands aus, die auch einzeln
+aufgerufen werden können:
+
+| Command | Zweck |
+|---|---|
+| `install-sql-votemanager-application --client=<MANDANT>` | legt die Tabellen an (`vm_application`, `vm_application_states`, Auswahllisten, `mail_otp_rate_limit`) |
+| `install-pug-votemanager-application --client=<MANDANT> [--force]` | installiert die Pug-Templates in `ds_pug_templates` |
+| `install-scss-votemanager-application --client=<MANDANT> [--force]` | installiert die SCSS-Dateien in die Tabelle `scss` |
+
+**Wichtig:** Ohne `--force` werden nur fehlende Einträge ergänzt — eigene Anpassungen
+an Templates/SCSS in der Datenbank bleiben erhalten. Mit `--force` wird auf den
+Paketstand zurückgesetzt.
+
+Voraussetzungen (werden vom Setup geprüft bzw. mitinstalliert):
+
+- `scss` (dart-sass) und `sencha` müssen auf dem Server installiert sein.
+- Paket `tualo/mail` (stellt `cms.spoolerHtml` für den Mail-Versand bereit); der
+  Mail-Spooler muss eingerichtet sein, damit Bestätigungscodes versendet werden.
+
+## 2. CMS-Seite einrichten
+
+Das Portal wird als normale CMS-Seite betrieben, deren `pug_file` auf das Template
+`vm-application` zeigt. Beispiel (Mandanten-Datenbank, Pfad `/kandidaten`):
+
+```sql
+insert into tualocms_page (tualocms_page, path, pug_file, title)
+values ('kandidaten', '/kandidaten', 'vm-application', 'Kandidatenportal');
+```
+
+Der Seite müssen die benötigten CMS-Middlewares zugeordnet sein (insbesondere
+Session, Request und Mail aus `tualo/mail`), z.B.:
+
+```sql
+insert into tualocms_page_middleware (tualocms_page, tualocms_middleware, position)
+values
+('kandidaten', '\\Tualo\\Office\\CMS\\CMSMiddleware\\Session', 1),
+('kandidaten', '\\Tualo\\Office\\CMS\\CMSMiddleware\\Request', 2),
+('kandidaten', '\\Tualo\\Office\\Mail\\CMSMiddleware\\Mail', 3);
+```
+
+Wenn die Seite unter einem anderen Pfad als `./kandidaten` läuft, muss die Variable
+`vmFormAction` im Template `vm-application-config` angepasst werden (siehe Punkt 3).
+
+## 3. Branding anpassen
+
+Sämtliches Branding wird im Template **`vm-application-config`** gepflegt
+(Datenbank-Tabelle `ds_pug_templates`, z.B. über den Template-Editor im Backoffice):
+
+| Variable | Bedeutung |
+|---|---|
+| `vmPortalTitle` | Seitentitel (Browser-Tab) |
+| `vmEyebrow` | kleine Überzeile über der Hauptüberschrift |
+| `vmWahlName` | Name der Wahl (Login-Text, Mail-Überschrift) |
+| `vmThemeColor` | `theme-color` für mobile Browser |
+| `vmLogoUrl`, `vmLogoAlt`, `vmLogoLink`, `vmLogoWidth`, `vmLogoHeight` | Logo im Kopf-/Fußbereich und in der Mail |
+| `vmBadgeLine1`, `vmBadgeLine2` | Kampagnen-Schriftzug rechts im Kopfbereich (leer = ausgeblendet) |
+| `vmFooterCompany`, `vmFooterLinks` | Fußzeile (Firma + Linkliste) |
+| `vmFormAction` | Pfad der CMS-Seite (Formular-Ziel) |
+| `vmDraftLabel`, `vmSubmitLabel` | Beschriftung der beiden Formular-Buttons |
+| `vmMailFrom`, `vmMailOtpSubject` | Absender und Betreff der Bestätigungscode-Mail |
+
+**Farben** werden als SCSS-Variablen in der Datei `vm-application/_variables.scss`
+(Tabelle `scss`) gepflegt: `$vm-primary` (Dunkelblau), `$vm-accent` (Orange),
+`$vm-gradient-mid` (Mittelton des Kopf-Verlaufs) u.a.
+
+Die projektspezifischen **Fließtexte** (Fristen, rechtliche Hinweise, Feldbeschriftungen)
+stehen direkt in den Templates `vm-application-mail-form`, `vm-application-otp-form`
+und `vm-application-main-form` und werden dort angepasst.
+
+## 4. Auswahllisten pflegen
+
+Die Auswahlfelder des Formulars lesen ihre Optionen aus folgenden Tabellen; das Paket
+liefert keine Inhalte mit — diese müssen je Projekt gepflegt werden:
+
+| Tabelle | Formularfeld |
+|---|---|
+| `vm_application_wahlgruppen` | Wahlgruppe |
+| `vm_application_unterwahlgruppen` | Unterwahlgruppe (Spalte `wahlgruppe` = Fremdschlüssel) |
+| `vm_application_funktionen` | Vertretungsberechtigung/Funktion im Unternehmen |
+| `vm_application_beschaeftigte` | Beschäftigte am Standort |
+| `vm_application_bezirke` | Bezirk |
+
+Alle Tabellen haben die Spalten `id`, `name`, `sortierung`. Beispiel:
+
+```sql
+insert into vm_application_wahlgruppen (id, name, sortierung) values
+('1', 'Industrie', 1),
+('2', 'Handel', 2);
+
+insert into vm_application_unterwahlgruppen (id, wahlgruppe, name, sortierung) values
+('1a', '1', 'Verarbeitendes Gewerbe', 1);
+```
+
+## 5. Bewerbungen einsehen und bearbeiten
+
+Die eingegangenen Bewerbungen stehen in der Tabelle `vm_application`:
+
+- `email` – Login/Schlüssel der Kandidatin bzw. des Kandidaten
+- `state` – Status, siehe `vm_application_states`:
+  `-1` Entwurf, `0` Anfrage (eingereicht), `1` Angenommen, `2` Abgelehnt
+- `form` – alle Formularfelder als JSON
+- `created_at` / `updated_at`
+
+Annahme/Ablehnung erfolgt durch Setzen von `state` auf `1` bzw. `2` durch die
+Sachbearbeitung.
+
+## 6. Mail-Versand und Rate-Limiting
+
+Der Bestätigungscode wird über den Mail-Spooler versendet (`cms.spoolerHtml`,
+Paket `tualo/mail`). Der Versand ist in `vm-application-logic.pug` bewusst an genau
+einer Stelle implementiert; ein späterer Wechsel auf ein anderes Mailsystem
+(z.B. `tualo/msgraph-mail`) erfordert nur den Austausch dieses einen Aufrufs
+(siehe dev-docs/entscheidungen.md, Punkt 8).
+
+Schutzmechanismen je E-Mail-Adresse (Tabelle `mail_otp_rate_limit`):
+
+- Nach mehr als 3 falschen Code-Eingaben wird der Login gesperrt.
+- Eine neue Code-Mail wird frühestens alle 5 Minuten versendet.
+
+Entsperren einer Adresse:
+
+```sql
+update mail_otp_rate_limit
+set error_count = 0, last_mail_send = '2000-01-01 00:00:00'
+where login = 'name@beispiel.de';
+```
+
+## 7. Templates aktualisieren
+
+Nach einem Paket-Update neue Template-/SCSS-Stände übernehmen:
+
+```bash
+./tm install-pug-votemanager-application --client=<MANDANT> --force
+./tm install-scss-votemanager-application --client=<MANDANT> --force
+```
+
+**Achtung:** `--force` überschreibt auch angepasste Templates (inkl.
+`vm-application-config`) — Anpassungen vorher sichern.

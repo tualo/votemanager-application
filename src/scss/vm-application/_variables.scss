@@ -1,0 +1,14 @@
+/*
+ * Branding-/Design-Variablen für das Kandidatenportal.
+ * Farben können hier zentral an das jeweilige Corporate Design
+ * angepasst werden (alle Werte mit !default überschreibbar).
+ */
+
+$vm-primary: #012642 !default; // dunkles Blau (Texte, Rahmen, Buttons, Header/Footer)
+$vm-accent: #ec6602 !default; // Akzentfarbe (Headerverlauf, Eyebrow)
+$vm-gradient-mid: #2b2e83 !default; // Mittelton des Headerverlaufs
+$vm-muted: #536574 !default; // Hinweistexte
+$vm-light: #f4f6f8 !default; // helle Flächen
+$vm-border-radius: 999px !default; // Pill-Radius für Eingabefelder und Buttons
+$vm-font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif !default;
+$vm-content-max-width: 1200px !default;

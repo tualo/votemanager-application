@@ -1,0 +1,7 @@
+<?php
+
+require_once "Commands/InstallMain.php";
+require_once "Commands/InstallInitial.php";
+require_once "Commands/InstallPug.php";
+require_once "Commands/InstallScss.php";
+require_once "Commands/Setup.php";

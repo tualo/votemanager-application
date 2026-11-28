@@ -1,0 +1,187 @@
+//- Auswahllisten werden vom Administrator in den Tabellen
+//- vm_application_wahlgruppen, vm_application_unterwahlgruppen,
+//- vm_application_funktionen, vm_application_beschaeftigte und
+//- vm_application_bezirke gepflegt (siehe README.md).
+- var wahlgruppen = dstable('vm_application_wahlgruppen').s('sortierung','asc').s('name','asc').get()
+- var unterwahlgruppen = dstable('vm_application_unterwahlgruppen').s('sortierung','asc').s('name','asc').get()
+- var funktionen = dstable('vm_application_funktionen').s('sortierung','asc').s('name','asc').get()
+- var beschaeftigte_liste = dstable('vm_application_beschaeftigte').s('sortierung','asc').s('name','asc').get()
+- var bezirke = dstable('vm_application_bezirke').s('sortierung','asc').s('name','asc').get()
+
+header.card__header
+    h1 Kandidaturformular
+    a.logout-link(href='?aktion=logout') Abmelden
+
+h2 Denken Sie daran:
+p.card__intro
+    | Ihre Kandidatur muss im Zeitraum vom 29.01. bis 25.02.2027 über dieses Online-Formular bei der IHK Berlin eingehen.
+    br
+    | Hiermit erkläre ich meine Kandidatur für die Vollversammlung der IHK Berlin 2027 zur Wahl.
+
+form(method='post', action=vmFormAction)
+
+    .form-field
+        label(for='wahlgruppe') Wahlgruppe 
+            span.optional – optional
+        select#wahlgruppe(name='wahlgruppe')
+            option(value='') Wahlgruppe auswählen
+            each wg in wahlgruppen
+                option(value=wg.id, selected=(formdata.wahlgruppe==wg.id)) #{wg.name}
+
+    .form-field
+        label(for='unterwahlgruppe') Unterwahlgruppe 
+            span.optional – optional
+        select#unterwahlgruppe(name='unterwahlgruppe')
+            option(value='') Unterwahlgruppe auswählen
+            each uwg in unterwahlgruppen
+                option(value=uwg.id, data-wahlgruppe=uwg.wahlgruppe, selected=(formdata.unterwahlgruppe==uwg.id)) #{uwg.name}
+
+    .form-field.form-field--narrow
+        label(for='titel') Titel
+        input#titel(type='text', name='titel', value=formdata.titel)
+
+    .form-field
+        label(for='vorname') Vorname
+        input#vorname(type='text', name='vorname', required, value=formdata.vorname)
+
+    .form-field
+        label(for='name') Name
+        input#name(type='text', name='name', required, value=formdata.name)
+
+    .form-field.form-field--narrow
+        label(for='geburtsdatum') Geburtsdatum
+        input#geburtsdatum(type='date', name='geburtsdatum', value=formdata.geburtsdatum)
+
+    .form-field
+        label(for='funktion') Vetretungsberechtigung/Funktion im Unternehmen
+        select#funktion(name='funktion')
+            option(value='') Funktion auswählen
+            each fkt in funktionen
+                option(value=fkt.id, selected=(formdata.funktion==fkt.id)) #{fkt.name}
+
+    .form-field
+        label(for='firma') Name des IHK-zugehörigen Unternehmens
+        input#firma(type='text', name='firma', required, value=formdata.firma)
+
+    .form-field
+        label(for='strasse') Straße
+        input#strasse(type='text', name='strasse', value=formdata.strasse)
+
+    .form-field
+        label(for='plz') PLZ
+        input#plz(type='text', name='plz', inputmode='numeric', value=formdata.plz)
+
+    .form-field
+        label(for='ort') Ort
+        input#ort(type='text', name='ort', value=formdata.ort)
+
+    .form-field
+        label(for='mitgliedsnummer') Mitgliedernummer 
+            span.optional – optional
+        input#mitgliedsnummer(type='text', name='mitgliedsnummer', inputmode='numeric', value=formdata.mitgliedsnummer)
+
+    .checkbox-field
+        input#waehlbarkeit(type='checkbox', name='waehlbarkeit', value='1', checked=(formdata.waehlbarkeit=='1'))
+        label(for='waehlbarkeit') Wählbarkeit
+            span.checkbox-field__text
+                | Ich erkläre, dass ich zur Annahme der Wahl bereit bin und mir keine Tatsachen bekannt sind,
+                br
+                | die meine Wählbarkeit nach der Wahlordnung der IHK Berlin vom 01. Juli 2026 ausschließen.
+
+    hr.form-divider
+
+    p.card__intro
+        | Erstellen Sie ein persönliches Profil für Ihre Kandidatur und stellen Sie sich durch Veröffentlichung in den verschiedensten IHK-Medien
+        | Ihren Wählerinnen und Wähler vor. Zudem stellen wir Ihnen für Ihr eigene Verwendung persönliche digitale Wahlwerbemittel zur Verfügung.
+        | Diese Angaben sind freiwillig und können in einem zweiten Schritt im Kandidatenportal bis zum 25. Februar 2027 ergänzt werden.
+
+    .form-field.form-field--medium
+        label(for='unternehmenstaetigkeit') Unternehmenstätigkeit 
+            span.optional – max. 50 Zeichen
+        input#unternehmenstaetigkeit(type='text', name='unternehmenstaetigkeit', maxlength='50', value=formdata.unternehmenstaetigkeit)
+
+    .form-field
+        label(for='beschaeftigte') Beschäftigte am Standort Berlin
+        select#beschaeftigte(name='beschaeftigte')
+            option(value='') Anzahl auswählen
+            each anzahl in beschaeftigte_liste
+                option(value=anzahl.id, selected=(formdata.beschaeftigte==anzahl.id)) #{anzahl.name}
+
+    .checkbox-field
+        input#fototermin(type='checkbox', name='fototermin', value='1', checked=(formdata.fototermin=='1'))
+        label(for='fototermin') Fototermin gewünscht
+
+    .form-field
+        label(for='bezirk') Bezirk 
+            span.optional – In welchem Bezirk ist Ihr Unternehmen ansässig?
+        select#bezirk(name='bezirk')
+            option(value='') Bezirk auswählen
+            each bez in bezirke
+                option(value=bez.id, selected=(formdata.bezirk==bez.id)) #{bez.name}
+
+    .form-field
+        label(for='website') Website des Unternehmens
+        input#website(type='text', name='website', placeholder='www.mustername.de', value=formdata.website)
+
+    .form-field
+        label(for='linkedin') LinkedIn
+        input#linkedin(type='text', name='linkedin', placeholder='www.linkedin.com/mustername', value=formdata.linkedin)
+
+    .form-field
+        label(for='instagram') Instagram
+        input#instagram(type='text', name='instagram', placeholder='www.instagram.com/mustername', value=formdata.instagram)
+
+    .form-field
+        label(for='tiktok') TikTok
+        input#tiktok(type='text', name='tiktok', placeholder='www.tiktok.com/@mustername', value=formdata.tiktok)
+
+    .form-field
+        label(for='facebook') Facebook
+        input#facebook(type='text', name='facebook', placeholder='de-de.facebook.com/mustername', value=formdata.facebook)
+
+    .form-field.form-field--medium
+        label(for='wahlslogan') Mein Wahlslogan 
+            span.optional – max. 50 Zeichen
+        input#wahlslogan(type='text', name='wahlslogan', maxlength='50', value=formdata.wahlslogan)
+        p.form-field__hint
+            | Mit welchem kurzen Slogan/Stichwort möchten Sie Ihr Profil ergänzen? Nur diese (und nicht das
+            | lange Statement) wird in der gedruckten Kandidatenübersicht mit den Wahlunterlagen verschickt.
+
+    .form-field
+        label(for='statement') Das will ich für die Berliner Wirtschaft erreichen 
+            span.optional – max. 500 Zeichen
+        textarea#statement(name='statement', maxlength='500') #{formdata.statement}
+        p.form-field__hint
+            | Formulieren Sie hier Ihr individuelles Statement, z. B. was Ihnen als Unternehmerin oder Unternehmer wichtig ist oder wie sie sich jetzt schon für den Standort engagieren.
+            | Dieses ist Teil des digitalen Kandidatenprofils und wird auf der Wahlwebseite und im Stimmzettel veröffentlicht.
+
+    hr.form-divider
+
+    h2 Für unseren weiteren Austausch und ggf. für die weitere Bearbeitung Ihres Profils
+
+    .form-field.form-field--medium
+        label(for='telefon') Telefon
+        input#telefon(type='tel', name='telefon', value=formdata.telefon)
+
+    h2 Hinweis zum Datenschutz
+
+    .checkbox-field
+        input#datenschutz_kenntnis(type='checkbox', name='datenschutz_kenntnis', value='1', required, checked=(formdata.datenschutz_kenntnis=='1'))
+        label(for='datenschutz_kenntnis') Die IHK Berlin verarbeitet die für die Kandidatur erforderlichen personenbezogenen Daten
+            span.checkbox-field__text
+                | zum Zweck der Vorbereitung und Durchführung der Wahl zur Vollversammlung auf Grundlage
+                | von Art. 6 Abs. 1 lit. e DSGVO i. V. m. den einschlägigen Bestimmungen der Wahlordnung.
+
+    .checkbox-field
+        input#einwilligung_veroeffentlichung(type='checkbox', name='einwilligung_veroeffentlichung', value='1', checked=(formdata.einwilligung_veroeffentlichung=='1'))
+        label(for='einwilligung_veroeffentlichung') Einwilligung zur Veröffentlichung:
+            span.checkbox-field__text
+                | Ich willige ein, dass die von mir freiwillig für mein
+                | Kandidatenprofil bereitgestellten Angaben und Inhalte zum Zweck der Vorstellung
+                | meiner Kandidatur in den hierfür vorgesehenen Medien der IHK Berlin, insbesondere
+                | auf der Wahlwebseite und in der Kandidatenpräsentation, veröffentlicht werden. Die
+                | Einwilligung ist freiwillig und kann jederzeit mit Wirkung für die Zukunft widerrufen werden.
+
+    .button-row
+        button.button.button--secondary(name='aktion', type='submit', value='Entwurf', formnovalidate) #{vmDraftLabel}
+        button.button(name='aktion', type='submit', value='Einreichen') #{vmSubmitLabel}

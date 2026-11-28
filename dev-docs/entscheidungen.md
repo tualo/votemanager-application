@@ -1,0 +1,139 @@
+# Entscheidungen
+
+Entscheidungslog für das Paket `tualo/votemanager-application`.
+Alle Punkte wurden am 2026-11-27 mit dem Auftraggeber abgestimmt (siehe goals.md: „frage bei entscheidungen nach, erfinde kein verhalten").
+
+## 1. Installationsmechanismus für Pug-Templates
+
+**Entscheidung:** Der Command `install-pug-votemanager-application` liest die `.pug`-Dateien
+zur Laufzeit direkt aus `src/Templates` und schreibt sie in die Tabelle `ds_pug_templates`
+der Mandanten-Datenbank. Es gibt **keinen Build-Schritt** (anders als in
+`votemanager-reports`, das generierte base64-`.pug.sql`-Dateien verwendet).
+
+- `name`, `id` und `note` entsprechen dem Dateinamen ohne Erweiterung.
+- Standard: `insert ignore` (vorhandene, ggf. vom Admin angepasste Templates bleiben erhalten).
+- `--force`: `replace` (überschreibt vorhandene Templates).
+
+## 2. Installationsmechanismus für SCSS
+
+**Entscheidung:** Der Command `install-scss-votemanager-application` nutzt den
+Import-Mechanismus des Pakets `tualo/sass` (`Tualo\Office\Sass\Import::import`) und
+schreibt die Dateien aus `src/scss` in die Tabelle `scss`. Gleiches
+Überschreib-Verhalten wie bei den Pug-Templates (`insert ignore`, `--force` = `replace`).
+
+Der Einstiegspunkt heißt `vm.application.scss`; das Stylesheet wird im Browser über
+`/scss/vm.application.min.css` angefordert und vom sass-Paket on-the-fly kompiliert.
+
+## 3. Überschreib-Verhalten bei erneutem Setup
+
+**Entscheidung:** Standardmäßig werden nur fehlende Einträge ergänzt (`insert ignore`).
+Vom Admin angepasste Templates/SCSS in der Datenbank werden also nicht zerstört.
+Zum bewussten Aktualisieren auf den Paketstand gibt es die Option `--force`.
+
+## 4. Screendesign
+
+**Entscheidung:** Das vollständige Screendesign aus `dev-preview/` (Login + Kandidaturformular
+mit allen Feldern) wird umgesetzt:
+
+- Felder: Wahlgruppe, Unterwahlgruppe, Titel, Vorname, Name, Geburtsdatum,
+  Vertretungsberechtigung/Funktion, Unternehmensname, Straße, PLZ, Ort, Mitgliedernummer,
+  Wählbarkeits-Erklärung, Unternehmenstätigkeit, Beschäftigte, Fototermin, Bezirk,
+  Website, LinkedIn, Instagram, TikTok, Facebook, Wahlslogan (max. 50), Statement (max. 500),
+  Telefon, Datenschutz-Kenntnisnahme, Einwilligung zur Veröffentlichung.
+- Buttons: „Speichern" (Entwurf) und „Übermitteln an IHK" (Einreichen), „Abmelden" als Link.
+- Die projektspezifischen Fließtexte (Fristen, IHK-Berlin-Bezüge) stehen in den Templates
+  und werden vom Admin direkt im Template angepasst.
+
+## 5. Branding
+
+**Entscheidung:** Branding wird über ein eigenes Konfigurations-Template
+`vm-application-config.pug` gepflegt (Logo, Titel, Kampagnen-Schriftzug, Footer,
+Formular-Ziel, Button-Beschriftungen, Mail-Absender/-Betreff). Der Admin passt dieses
+Template in der Datenbank (`ds_pug_templates`) an. Farben liegen separat als
+scss-Variablen in `vm-application/_variables.scss` (Tabelle `scss`).
+
+Als Default-Werte wurden die bereits im Bestand vorhandenen WVD-Werte übernommen;
+die PNGs in `dev-preview/` zeigen die IHK-Berlin-Ausprägung desselben Layouts.
+
+## 6. Auswahllisten
+
+**Entscheidung:** Die Optionen der Auswahlfelder kommen aus eigenen DB-Tabellen, die der
+Admin pflegt (das Paket liefert **keine** Inhalte mit, da diese projektspezifisch sind):
+
+- `vm_application_wahlgruppen`
+- `vm_application_unterwahlgruppen` (mit Fremdschlüssel auf Wahlgruppe; das Attribut
+  `data-wahlgruppe` wird am `<option>`-Element ausgegeben, eine clientseitige Filterung
+  ist bewusst nicht implementiert)
+- `vm_application_funktionen`
+- `vm_application_beschaeftigte`
+- `vm_application_bezirke`
+
+Sortierung über die Spalte `sortierung` (dann Name).
+
+## 7. Entwurfs-/Einreichstatus
+
+**Entscheidung:** Die Tabelle `vm_application_states` wird um den Status `-1 = Entwurf`
+ergänzt. Bedeutung:
+
+| id | Bedeutung |
+|----|-----------|
+| -1 | Entwurf (vom Kandidaten gespeichert, nicht eingereicht) |
+| 0  | Anfrage (vom Kandidaten eingereicht) |
+| 1  | Angenommen (durch Sachbearbeitung) |
+| 2  | Abgelehnt (durch Sachbearbeitung) |
+
+Die Formulardaten werden als JSON im Feld `vm_application.form` gespeichert
+(Schlüssel siehe `vm-application-logic.pug`).
+
+## 8. Mail-Versand
+
+**Entscheidung (vertagt):** Es bleibt vorerst bei `cms.spoolerHtml` (Paket `tualo/mail`).
+Der Aufruf erfolgt bewusst an **genau einer Stelle** in `vm-application-logic.pug`, damit
+später nur diese eine Zeile gegen ein anderes System (z.B. `cms.graphmail` aus
+`tualo/msgraph-mail`) getauscht werden muss. Für die spätere einheitliche Funktion wurde
+der Name `mailSend` festgelegt; die Umsetzung der Umschaltung wurde auf später verschoben.
+
+Absender und Betreff der Bestätigungscode-Mail sind nicht mehr hart codiert, sondern
+kommen aus `vm-application-config.pug` (`vmMailFrom`, `vmMailOtpSubject`).
+
+## 9. Reparaturen am Bestand (keine Abstimmung nötig, da defekt)
+
+- `src/functions.php` verlangte die nicht existente Datei
+  `Commands/InstallMainSQLCommandline.php` → auf die tatsächlichen Dateien korrigiert.
+- `InstallMain` und `InstallMenu` hatten denselben `shortName` (Kommando-Kollision) und
+  referenzierten die nicht existente Datei `sql/menu/base.sql`. `InstallMain` installiert
+  jetzt `sql/install/ddl.sql`; `InstallMenu` wurde ersatzlos entfernt (dieses Paket liefert
+  keine Backoffice-Menüeinträge).
+- `InstallPagePug` referenzierte die nicht existente Datei `sql/page/pug.sql` → durch den
+  Laufzeit-Import `InstallPug` ersetzt (siehe Punkt 1).
+- In `vm-application-logic.pug` war die Rate-Limit-Prüfung
+  `date_sub(current_timestamp(), interval 5 minute)` SQL-Syntax und führte zu einem
+  Parse-Fehler des gesamten Templates → ersetzt durch
+  `strtotime(record.last_mail_send) > strtotime('-5 minutes')`.
+- Die Inserts in `ddl.sql` waren nicht idempotent (`insert into`) → `insert ignore`.
+- Der Abmelden-Button sendete `aktion=Abmelden`, die Logik prüfte aber auf
+  `aktion=logout` → vereinheitlicht auf `logout` (jetzt als Link).
+
+## 10. js-phpize-Fallstrick (wichtig für Template-Änderungen)
+
+Die Pug-Templates werden mit pug-php/js-phpize gerendert. Zusammengesetzte Bedingungen
+werden dort **falsch ausgewertet**, wenn Vergleiche nicht einzeln geklammert sind:
+
+```pug
+//- FALSCH – wertet bei 'Einreichen' nicht wie erwartet aus:
+if (cms.request('aktion')=='Entwurf' || cms.request('aktion')=='Einreichen')
+
+//- RICHTIG:
+if ((cms.request('aktion')=='Entwurf') || (cms.request('aktion')=='Einreichen'))
+```
+
+Gleiches gilt für `&&`-Kombinationen mit Vergleichen (`(!empty(x)) && (x.y > 3)`).
+Alle Bedingungen in den Templates dieses Pakets sind entsprechend geklammert —
+bei Änderungen bitte beibehalten.
+
+## 11. Validierung
+
+Die Templates wurden mit pug-php (gleiche Engine wie `tualo/pug`) gegen Stub-Funktionen
+gerendert (Login, OTP, Formular, Entwurf speichern, Einreichen, Mail-Anforderung, Logout,
+OTP-Mail) und das Ergebnis im Browser gegen die PNGs in `dev-preview/` geprüft.
+Das SCSS kompiliert fehlerfrei mit dart-sass.
