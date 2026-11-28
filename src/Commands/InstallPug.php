@@ -53,7 +53,6 @@ class InstallPug implements ICommandline
                 App::set('clientDB', $session->newDBByRow($db));
                 PostCheck::formatPrint(['blue'], $msg . '(' . $db['db_name'] . '):  ');
                 $callback();
-                PostCheck::formatPrintLn(['green'], "\t" . ' done');
             }
         }
     }
@@ -63,6 +62,7 @@ class InstallPug implements ICommandline
         $files = glob(self::getTemplatePath() . '/*.pug');
         foreach ($files as $file) {
             $id = basename($file, '.pug');
+            PostCheck::formatPrint(['yellow'], "\t" . ' importing ' . $id);
             $template = file_get_contents($file);
             $operation = $force ? 'replace' : 'insert ignore';
             $db->direct($operation . '
@@ -83,6 +83,7 @@ class InstallPug implements ICommandline
                 'note' => $id,
                 'template' => $template
             ]);
+            PostCheck::formatPrintLn(['green'], "\t" . ' done');
         }
     }
 
