@@ -64,8 +64,13 @@ class InstallPug implements ICommandline
             $id = basename($file, '.pug');
             PostCheck::formatPrint(['yellow'], "\t" . ' importing ' . $id);
             $template = file_get_contents($file);
-            $operation = $force ? 'replace' : 'insert ignore';
-            $db->direct($operation . '
+            // Kein "replace": das wäre DELETE+INSERT und scheitert am
+            // Fremdschlüssel tualocms_page.pug_file -> ds_pug_templates.id.
+            // Bei --force wird stattdessen in-place aktualisiert.
+            $onDuplicate = $force
+                ? ' on duplicate key update name = {name}, note = {note}, template = {template}'
+                : '';
+            $db->direct(($force ? 'insert' : 'insert ignore') . '
                 into ds_pug_templates (
                     name,
                     id,
@@ -76,7 +81,7 @@ class InstallPug implements ICommandline
                     {id},
                     {note},
                     {template}
-                )
+                )' . $onDuplicate . '
             ', [
                 'name' => $id,
                 'id' => $id,

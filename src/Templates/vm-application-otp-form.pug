@@ -1,7 +1,67 @@
+//- Sechs einzelne Ziffernfelder mit Auto-Weiterschaltung, Backspace-,
+//- Pfeiltasten- und Einfüge-Unterstützung (Muster: we.inc "Six Box OTP Input").
+//- Der zusammengesetzte Code wird im versteckten Feld "pin" übertragen,
+//- die Server-Logik (vm-application-logic.pug) bleibt unverändert.
 h1 Code bestätigen
 p.card__intro Wir haben Ihnen einen sechsstelligen Bestätigungscode per E-Mail gesendet.
-form(method='post', action=vmFormAction)
-    .form-field.form-field--narrow
-        label(for='pin') Bestätigungscode
-        input#pin(type='text', name='pin', placeholder='000000', inputmode='numeric', autocomplete='one-time-code', maxlength='6', required, autofocus)
-    button.button(type='submit') Code bestätigen
+form.otp-form(method='post', action=vmFormAction, novalidate)
+    fieldset.otp-set
+        legend.sr-only Bestätigungscode, sechs Ziffern
+        .otp-row
+            input.otp-digit(type='text', inputmode='numeric', autocomplete='one-time-code', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 1 von 6', autofocus)
+            input.otp-digit(type='text', inputmode='numeric', autocomplete='off', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 2 von 6')
+            input.otp-digit(type='text', inputmode='numeric', autocomplete='off', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 3 von 6')
+            input.otp-digit(type='text', inputmode='numeric', autocomplete='off', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 4 von 6')
+            input.otp-digit(type='text', inputmode='numeric', autocomplete='off', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 5 von 6')
+            input.otp-digit(type='text', inputmode='numeric', autocomplete='off', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 6 von 6')
+    input(type='hidden', name='pin')
+    button.button.otp-submit(type='submit', name='action', value='verify') Code bestätigen
+    |  
+    a(href=vmFormAction + '?action=logout') Abbrechen
+    p.sr-only(aria-live='polite')
+    script.
+        (function () {
+            var form = document.querySelector('.otp-form');
+            if (!form) return;
+            var boxes = [].slice.call(form.querySelectorAll('.otp-digit'));
+            var btn = form.querySelector('.otp-submit');
+            var hidden = form.querySelector('input[name=pin]');
+            var live = form.querySelector('[aria-live]');
+            var N = boxes.length;
+
+            function focusAt(i) { boxes[Math.max(0, Math.min(N - 1, i))].focus(); }
+            function sync() {
+                var code = boxes.map(function (b) { return b.value; }).join('');
+                boxes.forEach(function (b) { b.toggleAttribute('data-filled', !!b.value); });
+                hidden.value = code;
+                var left = N - code.length;
+                btn.disabled = left > 0;
+                btn.textContent = left ? 'Noch ' + left + (left === 1 ? ' Ziffer' : ' Ziffern') : 'Code bestätigen';
+                live.textContent = left ? '' : 'Alle sechs Ziffern eingegeben';
+            }
+            function fill(start, text) {
+                text.split('').slice(0, N - start).forEach(function (c, k) { boxes[start + k].value = c; });
+                focusAt(start + text.length);
+                sync();
+            }
+            boxes.forEach(function (box, i) {
+                box.addEventListener('input', function () {
+                    var only = box.value.replace(/\D/g, '');
+                    if (only.length > 1) return fill(i, only);
+                    box.value = only;
+                    if (only) focusAt(i + 1);
+                    sync();
+                });
+                box.addEventListener('keydown', function (e) {
+                    if (e.key === 'Backspace' && !box.value && i > 0) { e.preventDefault(); boxes[i - 1].value = ''; focusAt(i - 1); sync(); }
+                    else if (e.key === 'ArrowLeft') { e.preventDefault(); focusAt(i - 1); }
+                    else if (e.key === 'ArrowRight') { e.preventDefault(); focusAt(i + 1); }
+                });
+                box.addEventListener('paste', function (e) {
+                    e.preventDefault();
+                    fill(i, (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, ''));
+                });
+                box.addEventListener('focus', function () { box.select(); });
+            });
+            sync();
+        })();

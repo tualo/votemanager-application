@@ -223,6 +223,12 @@ select {
         outline: 2px solid $vm-accent;
         outline-offset: 1px;
     }
+
+    &:disabled {
+        background-color: rgba($vm-primary, 0.35);
+        border-color: transparent;
+        cursor: default;
+    }
 }
 
 .button--secondary {
@@ -242,6 +248,58 @@ select {
 
     .button {
         flex: 1;
+    }
+}
+
+// Sechs-Boxen-Eingabe für den Bestätigungscode (OTP)
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.otp-set {
+    margin: 0 0 1.5rem;
+    padding: 0;
+    border: 0;
+}
+
+.otp-row {
+    display: flex;
+    gap: 0.75rem;
+}
+
+input.otp-digit {
+    width: 3.5rem;
+    height: 4.25rem;
+    padding: 0;
+    text-align: center;
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    border-radius: 16px;
+    caret-color: $vm-accent;
+
+    &[data-filled] {
+        border-width: 2px;
+    }
+}
+
+.otp-form .button {
+    margin-right: 1.5rem;
+}
+
+@media (max-width: 720px) {
+    .otp-row {
+        gap: 0.4rem;
+    }
+
+    input.otp-digit {
+        width: 2.75rem;
+        height: 3.5rem;
+        font-size: 1.4rem;
     }
 }
 

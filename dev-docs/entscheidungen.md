@@ -137,3 +137,21 @@ Die Templates wurden mit pug-php (gleiche Engine wie `tualo/pug`) gegen Stub-Fun
 gerendert (Login, OTP, Formular, Entwurf speichern, Einreichen, Mail-Anforderung, Logout,
 OTP-Mail) und das Ergebnis im Browser gegen die PNGs in `dev-preview/` geprüft.
 Das SCSS kompiliert fehlerfrei mit dart-sass.
+
+## 12. OTP-Eingabe als Sechs-Boxen-Feld (2026-11-28)
+
+**Entscheidung:** Die Bestätigungscode-Eingabe wurde vom einzelnen Textfeld auf sechs
+einzelne Ziffernboxen umgestellt, nach dem Muster „Six Box OTP Input With Auto Advance
+and Paste" von https://we.inc/components/collections/otp-input:
+
+- Auto-Weiterschaltung beim Tippen, Backspace in leerer Box löscht die vorherige,
+  Pfeiltasten navigieren, Einfügen eines kompletten Codes verteilt die Ziffern.
+- Der Button ist deaktiviert, bis alle sechs Ziffern eingegeben sind, und zeigt
+  „Noch X Ziffern" an; eine `aria-live`-Region meldet die Vollständigkeit.
+- Erste Box mit `autocomplete="one-time-code"` (SMS/Mail-Vorschlag auf Mobilgeräten).
+- Der zusammengesetzte Code wird in einem versteckten Feld `pin` übertragen —
+  die Server-Logik in `vm-application-logic.pug` blieb unverändert.
+- Das Verhalten wurde mit Playwright getestet (Tippen, Backspace, Paste, Button-Status).
+
+Styles: `.otp-*`-Klassen in `vm-application/_form.scss`; das kleine Skript liegt inline
+im Template `vm-application-otp-form.pug` (keine externe Abhängigkeit).

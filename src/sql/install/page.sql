@@ -7,7 +7,8 @@ insert ignore into tualocms_page_middleware (tualocms_page, tualocms_middleware,
 values
 ('kandidaten', '\\Tualo\\Office\\CMS\\CMSMiddleware\\Session', 1),
 ('kandidaten', '\\Tualo\\Office\\CMS\\CMSMiddleware\\Request', 2),
-('kandidaten', '\\Tualo\\Office\\Mail\\CMSMiddleware\\Mail', 3);
+('kandidaten', '\\Tualo\\Office\\Mail\\CMSMiddleware\\Mail', 3),
+('kandidaten', '\\Tualo\\Office\\PUG\\CMSMiddleware\\PUG', 4);
 
 
 insert ignore into vm_application_wahlgruppen (id, name, sortierung) values

@@ -7,7 +7,7 @@
 - var infos = []
 - var formdata = {}
 
-if (cms.request('aktion')=='logout')
+if (cms.request('action')=='logout')
     - cms.session.set('vm_application_state','wait_for_mail_address')
 
 if (empty(cms.session.get('vm_application_state')))
@@ -26,22 +26,24 @@ if (cms.session.get('vm_application_state')=='wait_for_mail_address')
         else if ((!empty(rate_limit_record)) && (strtotime(rate_limit_record.last_mail_send) > strtotime('-5 minutes')))
             - warnings.push('Ein Login für diese Email ist derzeit nicht möglich - bitte versuchen Sie es zu einem späteren Zeitpunkt.')
         else 
+            
             - cms.session.set('vm_application_state','wait_for_pin_input')
             - cms.session.set('vm_application_random_pin',rand(100000, 999999))
             - cms.session.set('vm_application_email',cms.request('email'))
 
             - var mailhtml = cms.pug().render('vm-application-otp-mail',{ "pin": cms.session.get('vm_application_random_pin')})
             - var mailtext = strip_tags(mailhtml)
-            - dstable('mail_otp_rate_limit').update({ 'login': cms.request('email'), 'last_mail_send': current_timestamp() })
+            - dstable('mail_otp_rate_limit').update({ 'login': cms.request('email'), 'error_count': 0, 'last_mail_send': date('Y-m-d H:i:s',time()) })
             //- Mail-Versand: bewusst zentral an genau dieser einen Stelle.
             //- Soll später ein anderes Mailsystem (z.B. msgraph-mail) verwendet
             //- werden, wird hier cms.spoolerHtml ausgetauscht (siehe dev-docs).
+            //- Prüfen, ob die Funktion spoolerHtml verfügbar ist, bevor die Mail versendet wird.
             - cms.spoolerHtml(vmMailOtpSubject,vmMailFrom,cms.session.get('vm_application_email'),mailtext,mailhtml)
 
 else if (cms.session.get('vm_application_state')=='wait_for_pin_input')
 
     if (!empty(cms.request('pin')))
-        if (cms.request('pin')==cms.session.get('vm_application_random_pin'))
+        if ( (cms.request('action')=='verify') && (cms.request('pin')==cms.session.get('vm_application_random_pin')) )
             - cms.session.set('vm_application_state','wait_for_formdata')
             - formdata = json_decode(dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('form'), true)
             - if (empty(formdata))
@@ -49,8 +51,14 @@ else if (cms.session.get('vm_application_state')=='wait_for_pin_input')
                 - formdata = {}
         else
             - var last_count = dstable('mail_otp_rate_limit').f('login','eq',cms.session.get('vm_application_email')).getSingleValue('error_count');
-            -  dstable('mail_otp_rate_limit').update({ 'login': cms.session.get('vm_application_email'), 'error_count': last_count + 1 })
-            - warnings.push('Der Bestätigungscode ist nicht korrekt. Bitte versuchen Sie es erneut.')
+            if last_count===false
+                - cms.session.set('vm_application_state','wait_for_mail_address')
+            else if last_count > 3
+                - warnings.push('Der Bestätigungscode ist nicht korrekt. Melden Sie sich neu an')
+                - cms.session.set('vm_application_state','wait_for_mail_address')
+            else
+                - dstable('mail_otp_rate_limit').update({ 'login': cms.session.get('vm_application_email'), 'error_count': last_count + 1 })
+                - warnings.push('Der Bestätigungscode ist nicht korrekt. Bitte versuchen Sie es erneut.')
 else if (cms.session.get('vm_application_state')=='wait_for_formdata')
     if ((cms.request('aktion')=='Entwurf') || (cms.request('aktion')=='Einreichen'))
         //- Formulardaten als JSON im Feld vm_application.form speichern
