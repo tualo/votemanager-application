@@ -16,10 +16,12 @@ create table if not exists `vm_application_states` (
 );
 
 insert ignore into `vm_application_states` (`id`, `name`) values
+(-2, 'Zurückgezogen'),
 (-1, 'Entwurf'),
 (0, 'Anfrage'),
-(1, 'Angenommen'),
-(2, 'Abgelehnt');
+(1, 'Eingereicht'),
+(2, 'Angenommen'),
+(3, 'Abgelehnt');
 
 /* Auswahllisten für das Kandidaturformular; Inhalte werden vom Admin gepflegt (siehe README.md) */
 

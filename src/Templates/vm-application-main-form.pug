@@ -18,7 +18,7 @@ p.card__intro
     br
     | Hiermit erkläre ich meine Kandidatur für die Vollversammlung der IHK Berlin 2027 zur Wahl.
 
-form(method='post', action=vmFormAction)
+form.use-cms-preloader(method='post', action=vmFormAction)
 
     .form-field
         label(for='wahlgruppe') Wahlgruppe 
@@ -183,5 +183,5 @@ form(method='post', action=vmFormAction)
                 | Einwilligung ist freiwillig und kann jederzeit mit Wirkung für die Zukunft widerrufen werden.
 
     .button-row
-        button.button.button--secondary(name='aktion', type='submit', value='Entwurf', formnovalidate) #{vmDraftLabel}
-        button.button(name='aktion', type='submit', value='Einreichen') #{vmSubmitLabel}
+        button.button.button--secondary(name='action', type='submit', value='Entwurf', formnovalidate) #{vmDraftLabel}
+        button.button(name='action', type='submit', value='Einreichen') #{vmSubmitLabel}

@@ -12,7 +12,9 @@ der Mandanten-Datenbank. Es gibt **keinen Build-Schritt** (anders als in
 
 - `name`, `id` und `note` entsprechen dem Dateinamen ohne Erweiterung.
 - Standard: `insert ignore` (vorhandene, ggf. vom Admin angepasste Templates bleiben erhalten).
-- `--force`: `replace` (überschreibt vorhandene Templates).
+- `--force`: `insert ... on duplicate key update` (überschreibt vorhandene Templates in-place).
+  Bewusst **kein** `replace`: das wäre DELETE+INSERT und scheitert am Fremdschlüssel
+  `tualocms_page.pug_file -> ds_pug_templates.id`, sobald eine CMS-Seite das Template referenziert.
 
 ## 2. Installationsmechanismus für SCSS
 
@@ -153,5 +155,7 @@ and Paste" von https://we.inc/components/collections/otp-input:
   die Server-Logik in `vm-application-logic.pug` blieb unverändert.
 - Das Verhalten wurde mit Playwright getestet (Tippen, Backspace, Paste, Button-Status).
 
-Styles: `.otp-*`-Klassen in `vm-application/_form.scss`; das kleine Skript liegt inline
-im Template `vm-application-otp-form.pug` (keine externe Abhängigkeit).
+Styles: `.otp-*`-Klassen in `vm-application/_form.scss`. Das Skript liegt CSP-konform als
+**externe Datei** in `src/js/lib/otp-input.js` (keine Inline-Skripte) und wird über die Route
+`/tualocms/page/vm-application/otp-input.js` (`Routes/Js.php`) mit Content-Type
+`application/javascript` ausgeliefert; Einbindung im Template mit `defer`.

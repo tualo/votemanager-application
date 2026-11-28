@@ -60,7 +60,7 @@ else if (cms.session.get('vm_application_state')=='wait_for_pin_input')
                 - dstable('mail_otp_rate_limit').update({ 'login': cms.session.get('vm_application_email'), 'error_count': last_count + 1 })
                 - warnings.push('Der Bestätigungscode ist nicht korrekt. Bitte versuchen Sie es erneut.')
 else if (cms.session.get('vm_application_state')=='wait_for_formdata')
-    if ((cms.request('aktion')=='Entwurf') || (cms.request('aktion')=='Einreichen'))
+    if ((cms.request('action')=='Entwurf') || (cms.request('action')=='Einreichen'))
         //- Formulardaten als JSON im Feld vm_application.form speichern
         - var fields = {}
         - fields['wahlgruppe'] = cms.request('wahlgruppe')
@@ -93,12 +93,14 @@ else if (cms.session.get('vm_application_state')=='wait_for_formdata')
 
         //- Status: -1 = Entwurf, 0 = Anfrage (eingereicht), siehe vm_application_states
         - var newState = 0
-        if (cms.request('aktion')=='Entwurf')
+        if (cms.request('action')=='Entwurf')
             - newState = -1
+        if (cms.request('action')=='Einreichen')
+            - newState = 1
         - dstable('vm_application').update({ 'email': cms.session.get('vm_application_email'), 'state': newState, 'form': json_encode(fields) })
         - formdata = fields
 
-        if (cms.request('aktion')=='Entwurf')
+        if (cms.request('action')=='Entwurf')
             - infos.push('Ihre Angaben wurden als Entwurf gespeichert.')
         else
             - infos.push('Ihre Kandidatur wurde übermittelt.')

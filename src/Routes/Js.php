@@ -16,7 +16,7 @@ class Js extends \Tualo\Office\Basic\RouteWrapper
     {
         BasicRoute::add('/tualocms/page/vm-application/(?P<file>[\/.\w\d\-\_]+)' . '.js', function ($matches) {
             RouteSecurityHelper::serveSecureStaticFile(
-                $matches['file'],
+                $matches['file'] . '.js',
                 dirname(__DIR__, 1) . '/js/lib/',
                 ['js'],
                 ['js' => 'application/javascript']
