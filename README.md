@@ -126,12 +126,18 @@ Die eingegangenen Bewerbungen stehen in der Tabelle `vm_application`:
 
 - `email` – Login/Schlüssel der Kandidatin bzw. des Kandidaten
 - `state` – Status, siehe `vm_application_states`:
-  `-1` Entwurf, `0` Anfrage (eingereicht), `1` Angenommen, `2` Abgelehnt
+  `-1` Entwurf, `0` Anfrage, `1` Eingereicht, `2` Angenommen, `3` Abgelehnt
 - `form` – alle Formularfelder als JSON
 - `created_at` / `updated_at`
 
-Annahme/Ablehnung erfolgt durch Setzen von `state` auf `1` bzw. `2` durch die
+Annahme/Ablehnung erfolgt durch Setzen von `state` auf `2` bzw. `3` durch die
 Sachbearbeitung.
+
+**Bearbeitungssperre:** Solange eine Kandidatur auf Status `1` (Eingereicht) steht,
+sieht die Kandidatin bzw. der Kandidat statt des Formulars nur die Mitteilung, dass
+das Bearbeiten erst wieder nach der Annahme durch die Kammer möglich ist; Speichern
+ist in diesem Zustand auch serverseitig blockiert. Nach der Annahme (Status `2`)
+ist das Formular wieder bearbeitbar.
 
 ## 6. Mail-Versand und Rate-Limiting
 

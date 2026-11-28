@@ -19,4 +19,7 @@ block content
             include vm-application-otp-form
 
         if (cms.session.get('vm_application_state')=='wait_for_formdata')
-            include vm-application-main-form
+            if (formLocked)
+                include vm-application-locked-form
+            else
+                include vm-application-main-form

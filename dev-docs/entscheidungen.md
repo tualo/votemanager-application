@@ -75,14 +75,22 @@ Sortierung über die Spalte `sortierung` (dann Name).
 ## 7. Entwurfs-/Einreichstatus
 
 **Entscheidung:** Die Tabelle `vm_application_states` wird um den Status `-1 = Entwurf`
-ergänzt. Bedeutung:
+ergänzt. Bedeutung (Stand 2026-11-28):
 
 | id | Bedeutung |
 |----|-----------|
 | -1 | Entwurf (vom Kandidaten gespeichert, nicht eingereicht) |
-| 0  | Anfrage (vom Kandidaten eingereicht) |
-| 1  | Angenommen (durch Sachbearbeitung) |
-| 2  | Abgelehnt (durch Sachbearbeitung) |
+| 0  | Anfrage |
+| 1  | Eingereicht (vom Kandidaten übermittelt, **Bearbeitung gesperrt**) |
+| 2  | Angenommen (durch die Kammer; Bearbeitung wieder möglich) |
+| 3  | Abgelehnt (durch die Kammer) |
+
+**Bearbeitungssperre (2026-11-28):** Steht der Datensatz auf Status `1` (Eingereicht),
+wird statt des Formulars nur eine Mitteilung angezeigt („Das Bearbeiten ist erst wieder
+nach der Annahme durch die Kammer möglich.") und Speicherversuche werden auch
+serverseitig ignoriert (`vm-application-logic.pug`, Variable `formLocked`;
+Sperr-Ansicht: `vm-application-locked-form.pug`). Nach dem Einreichen greift die
+Sperre sofort in derselben Antwort.
 
 Die Formulardaten werden als JSON im Feld `vm_application.form` gespeichert
 (Schlüssel siehe `vm-application-logic.pug`).

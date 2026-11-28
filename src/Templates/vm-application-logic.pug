@@ -6,6 +6,8 @@
 - var warnings = []
 - var infos = []
 - var formdata = {}
+//- true, wenn der Datensatz eingereicht (Status 1) und damit gesperrt ist
+- var formLocked = false
 
 if (cms.request('action')=='logout')
     - cms.session.set('vm_application_state','wait_for_mail_address')
@@ -60,7 +62,16 @@ else if (cms.session.get('vm_application_state')=='wait_for_pin_input')
                 - dstable('mail_otp_rate_limit').update({ 'login': cms.session.get('vm_application_email'), 'error_count': last_count + 1 })
                 - warnings.push('Der Bestätigungscode ist nicht korrekt. Bitte versuchen Sie es erneut.')
 else if (cms.session.get('vm_application_state')=='wait_for_formdata')
-    if ((cms.request('action')=='Entwurf') || (cms.request('action')=='Einreichen'))
+    //- Bearbeitungssperre: Status 1 = Eingereicht -> keine Änderungen zulassen,
+    //- bis die Kammer die Kandidatur angenommen hat (Status 2).
+    - var vmRecordState = dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('state')
+    - formLocked = (vmRecordState == 1)
+    if (formLocked)
+        - formdata = json_decode(dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('form'), true)
+        - if (empty(formdata))
+            - formdata = {}
+        - infos.push('Ihre Kandidatur wurde eingereicht. Das Bearbeiten ist erst wieder nach der Annahme durch die Kammer möglich.')
+    else if ((cms.request('action')=='Entwurf') || (cms.request('action')=='Einreichen'))
         //- Formulardaten als JSON im Feld vm_application.form speichern
         - var fields = {}
         - fields['wahlgruppe'] = cms.request('wahlgruppe')
@@ -103,7 +114,9 @@ else if (cms.session.get('vm_application_state')=='wait_for_formdata')
         if (cms.request('action')=='Entwurf')
             - infos.push('Ihre Angaben wurden als Entwurf gespeichert.')
         else
-            - infos.push('Ihre Kandidatur wurde übermittelt.')
+            //- Nach dem Einreichen ist der Datensatz sofort gesperrt
+            - formLocked = true
+            - infos.push('Ihre Kandidatur wurde übermittelt. Das Bearbeiten ist erst wieder nach der Annahme durch die Kammer möglich.')
     else
         - formdata = json_decode(dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('form'), true)
         - if (empty(formdata))
