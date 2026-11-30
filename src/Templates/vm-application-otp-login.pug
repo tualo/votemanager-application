@@ -7,12 +7,12 @@
 - var otpJustVerified = false
 
 if (cms.request('action')=='logout')
-    - cms.session.set('vm_application_state','wait_for_mail_address')
+    - cms.userdata.set('vm_application_state','wait_for_mail_address')
 
-if (empty(cms.session.get('vm_application_state')))
-    - cms.session.set('vm_application_state','wait_for_mail_address')
+if (empty(cms.userdata.get('vm_application_state')))
+    - cms.userdata.set('vm_application_state','wait_for_mail_address')
 
-if (cms.session.get('vm_application_state')=='wait_for_mail_address')
+if (cms.userdata.get('vm_application_state')=='wait_for_mail_address')
     //- Nur auf explizites Absenden des Login-Formulars reagieren (action=login):
     //- $_REQUEST kann je nach PHP-Konfiguration auch Cookies enthalten; ein
     //- fremdes "email"-Cookie darf keinen Code-Versand auslösen.
@@ -29,31 +29,31 @@ if (cms.session.get('vm_application_state')=='wait_for_mail_address')
             - warnings.push('Ein Login für diese Email ist derzeit nicht möglich - bitte versuchen Sie es zu einem späteren Zeitpunkt.')
         else 
             
-            - cms.session.set('vm_application_state','wait_for_pin_input')
-            - cms.session.set('vm_application_random_pin',rand(100000, 999999))
-            - cms.session.set('vm_application_email',cms.request('email'))
+            - cms.userdata.set('vm_application_state','wait_for_pin_input')
+            - cms.userdata.set('vm_application_random_pin',rand(100000, 999999))
+            - cms.userdata.set('vm_application_email',cms.request('email'))
 
-            - var mailhtml = cms.pug().render('vm-application-otp-mail',{ "pin": cms.session.get('vm_application_random_pin')})
+            - var mailhtml = cms.pug().render('vm-application-otp-mail',{ "pin": cms.userdata.get('vm_application_random_pin')})
             - var mailtext = strip_tags(mailhtml)
             - dstable('mail_otp_rate_limit').update({ 'login': cms.request('email'), 'error_count': 0, 'last_mail_send': date('Y-m-d H:i:s',time()) })
             //- Mail-Versand: bewusst zentral an genau dieser einen Stelle.
             //- Soll später ein anderes Mailsystem (z.B. msgraph-mail) verwendet
             //- werden, wird hier cms.spoolerHtml ausgetauscht (siehe dev-docs).
-            - cms.spoolerHtml(vmMailOtpSubject,vmMailFrom,cms.session.get('vm_application_email'),mailtext,mailhtml)
+            - cms.spoolerHtml(vmMailOtpSubject,vmMailFrom,cms.userdata.get('vm_application_email'),mailtext,mailhtml)
 
-else if (cms.session.get('vm_application_state')=='wait_for_pin_input')
+else if (cms.userdata.get('vm_application_state')=='wait_for_pin_input')
 
     if (!empty(cms.request('pin')))
-        if ( (cms.request('action')=='verify') && (cms.request('pin')==cms.session.get('vm_application_random_pin')) )
-            - cms.session.set('vm_application_state','wait_for_formdata')
+        if ( (cms.request('action')=='verify') && (cms.request('pin')==cms.userdata.get('vm_application_random_pin')) )
+            - cms.userdata.set('vm_application_state','wait_for_formdata')
             - otpJustVerified = true
         else
-            - var last_count = dstable('mail_otp_rate_limit').f('login','eq',cms.session.get('vm_application_email')).getSingleValue('error_count');
+            - var last_count = dstable('mail_otp_rate_limit').f('login','eq',cms.userdata.get('vm_application_email')).getSingleValue('error_count');
             if last_count===false
-                - cms.session.set('vm_application_state','wait_for_mail_address')
+                - cms.userdata.set('vm_application_state','wait_for_mail_address')
             else if last_count > 3
                 - warnings.push('Der Bestätigungscode ist nicht korrekt. Melden Sie sich neu an')
-                - cms.session.set('vm_application_state','wait_for_mail_address')
+                - cms.userdata.set('vm_application_state','wait_for_mail_address')
             else
-                - dstable('mail_otp_rate_limit').update({ 'login': cms.session.get('vm_application_email'), 'error_count': last_count + 1 })
+                - dstable('mail_otp_rate_limit').update({ 'login': cms.userdata.get('vm_application_email'), 'error_count': last_count + 1 })
                 - warnings.push('Der Bestätigungscode ist nicht korrekt. Bitte versuchen Sie es erneut.')

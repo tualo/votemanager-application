@@ -13,18 +13,18 @@ include vm-application-otp-login
 
 //- Direkt nach erfolgreichem Login: Bewerbungsdatensatz sicherstellen
 if (otpJustVerified)
-    - formdata = json_decode(dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('form'), true)
+    - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
     - if (empty(formdata))
-        - dstable('vm_application').insert({ 'email': cms.session.get('vm_application_email'), 'state': -1, 'form': json_encode({})})
+        - dstable('vm_application').insert({ 'email': cms.userdata.get('vm_application_email'), 'state': -1, 'form': json_encode({})})
         - formdata = {}
 
-if (cms.session.get('vm_application_state')=='wait_for_formdata')
+if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
     //- Bearbeitungssperre: Status 1 = Eingereicht -> keine Änderungen zulassen,
     //- bis die Kammer die Kandidatur angenommen hat (Status 2).
-    - var vmRecordState = dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('state')
+    - var vmRecordState = dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('state')
     - formLocked = (vmRecordState == 1)
     if (formLocked)
-        - formdata = json_decode(dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('form'), true)
+        - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
         - if (empty(formdata))
             - formdata = {}
         - infos.push('Ihre Kandidatur wurde eingereicht. Das Bearbeiten ist erst wieder nach der Annahme durch die Kammer möglich.')
@@ -65,7 +65,7 @@ if (cms.session.get('vm_application_state')=='wait_for_formdata')
             - newState = -1
         if (cms.request('action')=='Einreichen')
             - newState = 1
-        - dstable('vm_application').update({ 'email': cms.session.get('vm_application_email'), 'state': newState, 'form': json_encode(fields) })
+        - dstable('vm_application').update({ 'email': cms.userdata.get('vm_application_email'), 'state': newState, 'form': json_encode(fields) })
         - formdata = fields
 
         if (cms.request('action')=='Entwurf')
@@ -75,6 +75,7 @@ if (cms.session.get('vm_application_state')=='wait_for_formdata')
             - formLocked = true
             - infos.push('Ihre Kandidatur wurde übermittelt. Das Bearbeiten ist erst wieder nach der Annahme durch die Kammer möglich.')
     else
-        - formdata = json_decode(dstable('vm_application').f('email','eq',cms.session.get('vm_application_email')).getSingleValue('form'), true)
+        - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
         - if (empty(formdata))
             - formdata = {}
+

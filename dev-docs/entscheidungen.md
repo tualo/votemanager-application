@@ -167,3 +167,31 @@ Styles: `.otp-*`-Klassen in `vm-application/_form.scss`. Das Skript liegt CSP-ko
 **externe Datei** in `src/js/lib/otp-input.js` (keine Inline-Skripte) und wird über die Route
 `/tualocms/page/vm-application/otp-input.js` (`Routes/Js.php`) mit Content-Type
 `application/javascript` ausgeliefert; Einbindung im Template mit `defer`.
+
+## 13. Redis-Sessions: Statuswechsel sofort persistieren (2026-11-30)
+
+Mit Redis als PHP-Session-Handler (phpredis) gibt es per Default **kein
+Session-Locking**. Parallele Requests (z.B. Asset-Nachladungen direkt nach einem
+Formular-POST) lesen den alten Session-Stand und überschreiben beim Beenden den
+gerade erfolgten Statuswechsel (Lost Update) — sichtbar als „nach PIN-Verify steht
+in Redis weiter wait_for_pin_input".
+
+Maßnahmen:
+
+1. **Write-Through im Setter** (finale Lösung, ersetzt den zunächst in den
+   Logik-Templates platzierten `session_write_close()`-Aufruf): die Methoden
+   `set()`, `delete()` und `clear()` in
+   `tualo/cms` → `CMSMiddleware/Session.php` schließen die Session nach jeder
+   Änderung sofort (`@session_write_close()`), der nächste Aufruf öffnet sie
+   per `@session_start()` automatisch wieder. Damit ist jeder Statuswechsel
+   plattformweit sofort in Redis persistiert.
+   Hinweis: direkte `$_SESSION[...]`-Schreibzugriffe nach einem `set()` gehen
+   verloren, solange nicht erneut `session_start()` aufgerufen wird.
+2. Empfohlene Server-Konfiguration (php.ini), um Lost Updates grundsätzlich zu
+   verhindern:
+
+   ```ini
+   redis.session.locking_enabled = 1
+   redis.session.lock_retries = -1
+   redis.session.lock_wait_time = 10000
+   ```
