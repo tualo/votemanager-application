@@ -22,12 +22,17 @@ if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
     //- Bearbeitungssperre: Status 1 = Eingereicht -> keine Änderungen zulassen,
     //- bis die Kammer die Kandidatur angenommen hat (Status 2).
     - var vmRecordState = dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('state')
+
+    if ((vmRecordState == 2) && (redirectToProfile) && (!empty(redirectToProfileUrl)))
+        - cms.relocate(redirectToProfileUrl)
+
     - formLocked = (vmRecordState == 1)
     if (formLocked)
         - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
         - if (empty(formdata))
             - formdata = {}
         - infos.push('Ihre Kandidatur wurde eingereicht. Das Bearbeiten ist erst wieder nach der Annahme durch die Kammer möglich.')
+
     else if ((cms.request('action')=='Entwurf') || (cms.request('action')=='Einreichen'))
         //- Formulardaten als JSON im Feld vm_application.form speichern
         - var fields = {}
