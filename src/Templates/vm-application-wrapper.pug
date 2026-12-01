@@ -17,11 +17,8 @@ html(lang='de')
             .site-header__inner
                 a(href=vmLogoLink, title=vmLogoAlt)
                     img.site-logo(src=vmLogoUrl, width=vmLogoWidth, height=vmLogoHeight, alt=vmLogoAlt)
-                if ((vmBadgeLine1 != '') || (vmBadgeLine2 != ''))
-                    p.site-badge
-                        | #{vmBadgeLine1}
-                        br
-                        | #{vmBadgeLine2}
+                if (((vmBadgeLine1 != '') || (vmBadgeLine2 != ''))&& (vmBadgeUrl != ''))
+                    img.site-badge(src=vmBadgeUrl, alt=vmBadgeLine1 + ' ' + vmBadgeLine2)
         main.page-main
             block content
             .cms-preloader

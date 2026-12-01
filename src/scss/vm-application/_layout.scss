@@ -28,7 +28,33 @@ a {
 }
 
 .site-header {
-    background: linear-gradient(100deg, $vm-primary 0%, $vm-primary 45%, $vm-gradient-mid 65%, $vm-accent 100%);
+    /* background: linear-gradient(100deg, $vm-primary 0%, $vm-primary 45%, $vm-gradient-mid 65%, $vm-accent 100%);*/
+
+    /*background: #003366;*/
+    background-color: #50145a;
+    background-image:
+        radial-gradient(ellipse 34% 72% at 50% 50%,
+            #50145a 0%,
+            rgba(80, 20, 90, 0) 100%),
+        radial-gradient(ellipse 74% 106.4% at 109.5% -4.7%,
+            #ff8705 20%,
+            rgba(255, 135, 5, 0.60) 40%,
+            rgba(255, 135, 5, 0.24) 60%,
+            rgba(255, 135, 5, 0.06) 80%,
+            rgba(255, 135, 5, 0) 100%),
+        radial-gradient(ellipse 79.9% 94.9% at 7.3% 86.4%,
+            #2c62e8 20%,
+            rgba(44, 98, 232, 0.77) 40%,
+            rgba(44, 98, 232, 0.36) 60%,
+            rgba(44, 98, 232, 0.10) 80%,
+            rgba(44, 98, 232, 0) 90%),
+        linear-gradient(to right,
+            #003366 0%,
+            #102a6d 25%,
+            #50145a 50%,
+            #51094b 75%,
+            #791f30 100%);
+
     padding: 2.5rem 0 5rem;
     position: relative;
     overflow: hidden;
@@ -62,14 +88,9 @@ a {
     height: auto;
 }
 
-.site-badge {
-    color: #ffffff;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    text-align: right;
+img.site-badge {
+    width: 190px;
     transform: rotate(-4deg);
-    line-height: 1.3;
 }
 
 .page-main {
