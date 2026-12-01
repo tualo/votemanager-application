@@ -273,13 +273,16 @@ form:is(:invalid)>.button-row>.notice-invalid {
 
     &.sticky {
         position: sticky;
-        bottom: 48px;
+        // bündig am unteren Rand; der Abstand für iOS-Home-Indicator /
+        // Geräte-Rundungen kommt als Innenabstand über die Safe-Area
+        // (benötigt viewport-fit=cover im Viewport-Meta des Wrappers).
+        bottom: 0;
         outline-style: solid;
         outline-color: white;
         border: 1px solid #fff;
         background-color: #fffd;
         padding-top: 24px;
-        padding-bottom: 12px;
+        padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
         z-index: 10;
     }
 
