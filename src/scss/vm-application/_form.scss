@@ -273,7 +273,7 @@ form:is(:invalid)>.button-row>.notice-invalid {
 
     &.sticky {
         position: sticky;
-        bottom: 0;
+        bottom: 48px;
         outline-style: solid;
         outline-color: white;
         border: 1px solid #fff;
