@@ -171,3 +171,15 @@ Nach einem Paket-Update neue Template-/SCSS-Stände übernehmen:
 
 **Achtung:** `--force` überschreibt auch angepasste Templates (inkl.
 `vm-application-config`) — Anpassungen vorher sichern.
+
+## 8. Impressum
+
+Beide Portale teilen sich die CMS-Seite `/impressum` (Template
+`vm-application-impressum`, angelegt durch
+`install-sql-votemanager-application-initial`). Die verbindlichen Angaben
+(§ 5 DDG, Vertretungsberechtigte, USt-ID, Haftungshinweis, Bildnachweise)
+pflegt der Administrator im Template **`vm-application-impressum-content`**
+(Tabelle `ds_pug_templates`) — die [Platzhalter] des Entwurfs dort 1:1 durch die
+gelieferten Texte ersetzen. Der Footer-Link „Impressum" (Variable
+`vmFooterLinks` in `vm-application-config`) zeigt standardmäßig auf
+`./impressum`.

@@ -3,6 +3,16 @@ delimiter ;
 insert ignore into tualocms_page (tualocms_page, path, pug_file, title)
 values ('kandidaten', '/kandidaten', 'vm-application', 'Kandidatenportal');
 
+/* Gemeinsame Impressum-Seite für Bewerbungs- und Kandidatenportal */
+insert ignore into tualocms_page (tualocms_page, path, pug_file, title)
+values ('impressum', '/impressum', 'vm-application-impressum', 'Impressum');
+
+insert ignore into tualocms_page_middleware (tualocms_page, tualocms_middleware, position)
+values
+('impressum', '\\Tualo\\Office\\CMS\\CMSMiddleware\\Session', 1),
+('impressum', '\\Tualo\\Office\\CMS\\CMSMiddleware\\Request', 2),
+('impressum', '\\Tualo\\Office\\PUG\\CMSMiddleware\\PUG', 3);
+
 insert ignore into tualocms_page_middleware (tualocms_page, tualocms_middleware, position)
 values
 -- ('kandidaten', '\\Tualo\\Office\\CMS\\CMSMiddleware\\Session', 1),

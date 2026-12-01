@@ -195,3 +195,21 @@ Maßnahmen:
    redis.session.lock_retries = -1
    redis.session.lock_wait_time = 10000
    ```
+
+## 14. Impressum-Seite (2026-12-01)
+
+Der Entwurf aus `dev-preview/impress.png` wurde als gemeinsame CMS-Seite
+`/impressum` für beide Portale (Bewerbung und Kandidatenprofil) umgesetzt:
+
+- `vm-application-impressum.pug`: Seiten-Template (Wrapper + Überschrift + Abmelden-Link,
+  der auf die Portal-Seite mit `?action=logout` verweist).
+- `vm-application-impressum-content.pug`: der eigentliche Inhalt mit den
+  [Platzhaltern] des Entwurfs — hier ersetzt der Administrator die verbindlichen
+  Angaben der IHK (§ 5 DDG, Vertretungsberechtigte, USt-ID, Haftungshinweis,
+  Bildnachweise), ohne das Seitengerüst anzufassen.
+- Styles: `.imprint`-Regeln in `vm-application/_form.scss` (von beiden
+  Stylesheets geladen).
+- Registrierung der Seite in `install/page.sql` (Command
+  `install-sql-votemanager-application-initial`).
+- Der Standard-Footer-Link „Impressum" in `vm-application-config.pug` zeigt jetzt
+  auf `./impressum` und gilt damit für beide Portale.

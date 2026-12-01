@@ -182,6 +182,8 @@ form.use-cms-preloader(method='post', action=vmFormAction)
                 | auf der Wahlwebseite und in der Kandidatenpräsentation, veröffentlicht werden. Die
                 | Einwilligung ist freiwillig und kann jederzeit mit Wirkung für die Zukunft widerrufen werden.
 
-    .button-row
+    .button-row.sticky
         button.button.button--secondary(name='action', type='submit', value='Entwurf', formnovalidate) #{vmDraftLabel}
-        button.button(name='action', type='submit', value='Einreichen') #{vmSubmitLabel}
+        button.button.button--primary(name='action', type='submit', value='Einreichen') #{vmSubmitLabel}
+        .break
+        .notice-invalid  Hinweis: Erst wenn alle notwendigen Felder ausgefüllt sind, ist eine Übermittlung an die IHK möglich.

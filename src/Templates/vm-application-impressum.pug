@@ -1,0 +1,13 @@
+//- Impressum-Seite (dev-preview/impress.png); gemeinsame Seite für das
+//- Bewerbungs- und das Kandidatenportal. Der eigentliche Inhalt liegt in
+//- vm-application-impressum-content.pug (dort pflegt der Admin die Angaben).
+extends vm-application-wrapper
+
+block content
+
+    section.card.imprint
+        header.card__header
+            h1 Impressum
+            a.logout-link(href=vmFormAction + '?action=logout') Abmelden
+
+        include vm-application-impressum-content
