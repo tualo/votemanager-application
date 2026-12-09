@@ -135,6 +135,12 @@ img.site-badge {
 @media (max-width: 720px) {
     .site-header {
         padding: 1.5rem 0 3.5rem;
+
+        &::after {
+            left: -4%;
+            right: -4%;
+            height: 3rem;
+        }
     }
 
     .site-header__inner,

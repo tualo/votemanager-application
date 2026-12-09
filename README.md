@@ -133,6 +133,31 @@ Die eingegangenen Bewerbungen stehen in der Tabelle `vm_application`:
 Annahme/Ablehnung erfolgt durch Setzen von `state` auf `2` bzw. `3` durch die
 Sachbearbeitung.
 
+### Eingeschränkte Sachbearbeitung im Backoffice
+
+1. Nach der Aktualisierung `./tm install-sql-votemanager-application --client=<MANDANT>`
+   und für das klassische ExtJS-Backoffice `./tm compile --client=<MANDANT>` ausführen.
+2. In `vm_application_states` für die gewünschten Zustände „Im Backoffice-Formular
+   freigeben“ aktivieren (`use_in_form = 1`). Standardmäßig ist kein Zustand
+   freigegeben. Die Freigabe gilt für alle Bewerbungen dieses Zustands im Mandanten.
+3. In `vm_application_fields` die gewünschten JSON-Schlüssel exakt als `field_name`
+   eintragen (z. B. `vorname`). Typ, Label, Sektion, Reihenfolge, Pflichtfeld sowie
+   Sicht- und Bearbeitbarkeit können je Feld festgelegt werden. Die Installation
+   legt die Feldtypen, aber keine Felddefinitionen an.
+4. Der Sachbearbeitungsrolle `votemanager-application.read` zum Anzeigen und bei
+   Bedarf zusätzlich `votemanager-application.write` zum Speichern zuweisen.
+   Die Backoffice-Ansicht **Bewerbungen** ist unter `#votemanager-application`
+   erreichbar. Für diese Ansicht sind keine allgemeinen DS-Rechte auf
+   `vm_application` notwendig; solche Rechte sollten der eingeschränkten Rolle
+   nicht separat erteilt werden.
+
+Die Ansicht zeigt nur freigegebene Bewerbungen und sichtbare Felder. Schreibgeschützte
+Felder, nicht konfigurierte JSON-Schlüssel, Login-Adresse und Status werden nicht
+verändert. Wenn sich der sichtbare Datenstand oder die Feldkonfiguration seit dem
+Öffnen geändert hat, muss die Bewerbung vor dem Speichern neu geöffnet werden.
+
+### Öffentliches Kandidatenportal
+
 **Bearbeitungssperre:** Solange eine Kandidatur auf Status `1` (Eingereicht) steht,
 sieht die Kandidatin bzw. der Kandidat statt des Formulars nur die Mitteilung, dass
 das Bearbeiten erst wieder nach der Annahme durch die Kammer möglich ist; Speichern

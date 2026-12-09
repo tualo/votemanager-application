@@ -213,3 +213,16 @@ Der Entwurf aus `dev-preview/impress.png` wurde als gemeinsame CMS-Seite
   `install-sql-votemanager-application-initial`).
 - Der Standard-Footer-Link „Impressum" in `vm-application-config.pug` zeigt jetzt
   auf `./impressum` und gilt damit für beide Portale.
+
+## 15. Eingeschränkte Bewerbungspflege im Backoffice
+
+- Die Lazy-Route bearbeitet Bewerberdaten, nicht die Felddefinitionen. Sichtbarkeit,
+  Bearbeitbarkeit, Pflichtfelder und Typen werden aus den Felddefinitionen ermittelt.
+- `vm_application_states.use_in_form = 1` gibt den Zustand für die Liste,
+  das Öffnen und das Speichern frei. Die Prüfung gilt serverseitig im aktuellen
+  Mandanten; es gibt keine automatische Freigabe und keinen Statuswechsel.
+- Lesen und Schreiben sind getrennte Scopes. Das Speichern erfordert beide.
+  Änderungen werden in das bestehende JSON eingemischt. Ein geänderter
+  sichtbarer Datenstand erfordert erneutes Öffnen; beim Schreiben prüft das
+  SQL-Update den Zustand und den gelesenen JSON-Stand nochmals.
+- Die bestehende CMS-Sperre für eingereichte Bewerbungen bleibt unverändert.

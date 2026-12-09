@@ -1,0 +1,269 @@
+<?php
+
+namespace Tualo\Office\VoteManagerApplication\Routes;
+
+use InvalidArgumentException;
+use JsonException;
+use mysqli;
+use mysqli_result;
+use mysqli_sql_exception;
+use RuntimeException;
+use stdClass;
+use Tualo\Office\Basic\Route;
+use Tualo\Office\Basic\RouteWrapper;
+use Tualo\Office\Basic\TualoApplication as App;
+use Tualo\Office\VoteManagerApplication\Scopes\ApplicationReadScope;
+use Tualo\Office\VoteManagerApplication\Scopes\ApplicationWriteScope;
+
+class Applications extends RouteWrapper
+{
+    private const PATH = '/votemanager-application';
+    private const AVAILABLE = 'from vm_application a
+        join vm_application_states s on s.id = a.state and s.use_in_form = 1';
+
+    public static function scope(): string
+    {
+        return ApplicationReadScope::identifier();
+    }
+
+    public static function register()
+    {
+        Route::add(self::PATH . '/access', static function () {
+            self::respond(static fn() => ['canRead' => Route::canAccessByScope(self::scope())]);
+        }, ['get'], true);
+
+        Route::add(self::PATH . '/Editor\.js', static function () {
+            App::contenttype('application/javascript');
+            App::etagFile(dirname(__DIR__) . '/js/lazy/Editor.js', true);
+            Route::$finished = true;
+        }, ['get'], true, [], self::scope());
+
+        Route::add(self::PATH . '/records', static function () {
+            self::respond(static fn() => self::listRecords(self::db()));
+        }, ['get'], true, [], self::scope());
+
+        Route::add(self::PATH . '/record', static function () {
+            self::respond(static function () {
+                $db = self::db();
+                $record = self::loadRecord($db, self::email($_GET['email'] ?? null));
+                if ($record === null) {
+                    return self::failure(404, 'Diese Bewerbung ist nicht verfügbar.');
+                }
+                return self::editorData($db, $record);
+            });
+        }, ['get'], true, [], self::scope());
+
+        Route::add(self::PATH . '/record', static function () {
+            self::respond(static function () {
+                if (!Route::canAccessByScope(self::scope())) {
+                    return self::failure(403, 'Keine Berechtigung für Bewerbungen.');
+                }
+                return self::saveRecord(self::db(), self::requestBody());
+            });
+        }, ['post'], true, [], ApplicationWriteScope::identifier());
+    }
+
+    private static function db(): mysqli
+    {
+        return App::get('session')->getDB()?->mysqli
+            ?? throw new RuntimeException('Mandantendatenbank nicht verfügbar.');
+    }
+
+    private static function select(mysqli $db, string $sql, array $params = []): mysqli_result
+    {
+        $result = $db->execute_query($sql, $params);
+        if (!$result instanceof mysqli_result) {
+            throw new RuntimeException('Datenbankabfrage fehlgeschlagen: ' . $db->errno);
+        }
+        return $result;
+    }
+
+    private static function listRecords(mysqli $db): array
+    {
+        $search = $_GET['search'] ?? '';
+        $start = filter_var($_GET['start'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        if (!is_string($search) || strlen($search) > 1020 || $start === false) {
+            throw new InvalidArgumentException('Ungültige Such- oder Seitenparameter.');
+        }
+        $where = self::AVAILABLE . ' where locate(?, a.email) > 0';
+        $total = self::select($db, 'select count(*) ' . $where, [$search])->fetch_row();
+        $data = self::select($db, 'select a.email, s.name as state ' . $where . ' order by a.email limit 50 offset ?', [
+            $search, $start,
+        ])->fetch_all(MYSQLI_ASSOC);
+        return ['data' => $data, 'total' => (int) $total[0]];
+    }
+
+    private static function email(mixed $value): string
+    {
+        if (!is_string($value) || $value === '' || strlen($value) > 1020) {
+            throw new InvalidArgumentException('Keine gültige Bewerbungskennung angegeben.');
+        }
+        return $value;
+    }
+
+    private static function loadRecord(mysqli $db, string $email): ?array
+    {
+        return self::select($db, 'select a.email, a.state, cast(a.form as binary) as form '
+            . self::AVAILABLE . ' where a.email = ?', [$email])->fetch_assoc();
+    }
+
+    private static function fields(mysqli $db): array
+    {
+        return self::select($db, 'select f.field_name, f.field_label, t.field_type, f.field_section,
+                f.field_required = 1 as required, f.field_backend_editable = 1 as editable
+            from vm_application_fields f
+            join vm_application_fields_types t on t.field_type = f.field_type
+            where f.field_backend_visible = 1
+            order by f.sort_order, f.field_name')->fetch_all(MYSQLI_ASSOC);
+    }
+
+    private static function decodeForm(string $json): stdClass
+    {
+        try {
+            $form = json_decode($json, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw new RuntimeException('Ungültiges gespeichertes Bewerbungs-JSON.', previous: $e);
+        }
+        if (!$form instanceof stdClass) {
+            throw new RuntimeException('Bewerbungs-JSON ist kein Objekt.');
+        }
+        return $form;
+    }
+
+    private static function editorData(mysqli $db, array $record): array
+    {
+        $form = self::decodeForm($record['form']);
+        $fields = self::fields($db);
+        foreach ($fields as &$field) {
+            $value = $form->{$field['field_name']} ?? null;
+            if ($value !== null && !is_scalar($value)) {
+                throw new RuntimeException('Ein sichtbares Bewerbungsfeld enthält keinen einfachen Wert.');
+            }
+            $field['value'] = $value;
+            $field['editable'] = (bool) $field['editable'];
+            $field['required'] = (bool) $field['required'];
+        }
+        unset($field);
+        return [
+            'fields' => $fields,
+            'canWrite' => Route::canAccessByScope(ApplicationWriteScope::identifier()),
+            'version' => hash('sha256', json_encode([$record['email'], $record['state'], $fields], JSON_THROW_ON_ERROR)),
+        ];
+    }
+
+    private static function requestBody(): stdClass
+    {
+        if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') {
+            throw new InvalidArgumentException('JSON-Anfrage erwartet.');
+        }
+        $body = file_get_contents('php://input', false, null, 0, 1048577);
+        if ($body === false || strlen($body) > 1048576) {
+            throw new InvalidArgumentException('Die Anfrage konnte nicht gelesen werden oder ist zu groß.');
+        }
+        try {
+            $input = json_decode($body, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw new InvalidArgumentException('Ungültiges Anfrage-JSON.', previous: $e);
+        }
+        if (!$input instanceof stdClass || !(($input->changes ?? null) instanceof stdClass) || !is_string($input->version ?? null)) {
+            throw new InvalidArgumentException('Änderungen und Datenstand müssen angegeben werden.');
+        }
+        return $input;
+    }
+
+    private static function saveRecord(mysqli $db, stdClass $input): array
+    {
+        $record = self::loadRecord($db, self::email($input->email ?? null));
+        if ($record === null) {
+            return self::failure(404, 'Diese Bewerbung ist nicht verfügbar.');
+        }
+        $data = self::editorData($db, $record);
+        if (!hash_equals($data['version'], $input->version)) {
+            return self::conflict();
+        }
+
+        $form = self::decodeForm($record['form']);
+        $changes = new stdClass();
+        $editable = array_column(array_filter($data['fields'], static fn($field) => $field['editable']), null, 'field_name');
+        foreach ($input->changes as $name => $value) {
+            if (!isset($editable[$name])) {
+                return self::failure(403, 'Die Anfrage enthält ein nicht bearbeitbares Feld.');
+            }
+            $value = self::validateValue($editable[$name], $value);
+            if (($form->$name ?? null) !== $value) {
+                $changes->$name = $form->$name = $value;
+            }
+        }
+        foreach ($editable as $name => $field) {
+            $value = $form->$name ?? null;
+            if ($field['required'] && ($value === null || (is_string($value) && trim($value) === ''))) {
+                throw new InvalidArgumentException('Pflichtfeld fehlt: ' . $field['field_label']);
+            }
+        }
+        if (get_object_vars($changes) === []) {
+            return [];
+        }
+
+        // Check the state and the exact snapshot again in the update to prevent lost writes.
+        if ($db->execute_query('update vm_application a
+                join vm_application_states s on s.id = a.state and s.use_in_form = 1
+                set a.form = json_merge_patch(a.form, convert(cast(? as binary) using utf8mb4))
+                where a.email = ? and a.state = ? and cast(a.form as binary) = cast(? as binary)',
+            [json_encode($changes, JSON_THROW_ON_ERROR), $record['email'], $record['state'], $record['form']]) !== true) {
+            throw new RuntimeException('Bewerbung konnte nicht gespeichert werden: ' . $db->errno);
+        }
+        return $db->affected_rows === 1 ? [] : self::conflict();
+    }
+
+    private static function validateValue(array $field, mixed $value): string
+    {
+        $valid = is_string($value) && ($value === '' || match ($field['field_type']) {
+            'text', 'langtext' => true,
+            'number' => is_numeric($value) && is_finite((float) $value),
+            'date' => preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $value, $date) === 1
+                && checkdate((int) $date[2], (int) $date[3], (int) $date[1]),
+            'url' => (!str_contains($value, '://') || preg_match('~^https?://~i', $value))
+                && filter_var(preg_match('~^https?://~i', $value) ? $value : 'https://' . $value, FILTER_VALIDATE_URL) !== false,
+            'email' => filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
+            'boolean' => $value === '0' || $value === '1',
+            default => false,
+        });
+        if (!$valid) {
+            throw new InvalidArgumentException('Ungültiger Wert für: ' . $field['field_label']);
+        }
+        return $value;
+    }
+
+    private static function conflict(): array
+    {
+        return self::failure(409, 'Die Bewerbung oder Freigabe wurde geändert. Bitte öffnen Sie die Bewerbung erneut.');
+    }
+
+    private static function failure(int $status, string $message): array
+    {
+        http_response_code($status);
+        return ['success' => false, 'msg' => $message];
+    }
+
+    private static function respond(callable $action): void
+    {
+        App::contenttype('application/json');
+        header('Cache-Control: no-store');
+        try {
+            $data = $action() + ['success' => true];
+        } catch (InvalidArgumentException $e) {
+            $data = self::failure(400, $e->getMessage());
+        } catch (RuntimeException | JsonException $e) {
+            App::logger('VoteManagerApplication')->error('Backoffice-Bewerbungszugriff fehlgeschlagen.', [
+                'errorType' => $e::class,
+                'code' => $e->getCode(),
+                'line' => $e->getLine(),
+                ...($e instanceof mysqli_sql_exception ? ['sqlState' => $e->getSqlState()] : []),
+            ]);
+            $data = self::failure(500, 'Der Bewerbungszugriff ist fehlgeschlagen.');
+        }
+        foreach ($data as $key => $value) {
+            App::result($key, $value);
+        }
+    }
+}

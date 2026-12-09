@@ -8,6 +8,8 @@ INSERT IGNORE INTO `ds_column_list_label` (`active`,`align`,`column_name`,`confi
 INSERT IGNORE INTO `ds_column_form_label` (`active`,`allowempty`,`column_name`,`fieldgroup`,`field_path`,`flex`,`hidden`,`label`,`language`,`position`,`table_name`,`xtype`) VALUES ('1','0','id','','Allgemein/Angaben','1','0','ID','DE','0','vm_application_states','displayfield') ; 
 INSERT IGNORE INTO `ds_column_form_label` (`active`,`allowempty`,`column_name`,`fieldgroup`,`field_path`,`flex`,`hidden`,`label`,`language`,`position`,`table_name`,`xtype`) VALUES ('1','0','name','','Allgemein/Angaben','1','0','Name','DE','1','vm_application_states','textfield') ; 
 INSERT IGNORE INTO `ds_dropdownfields` (`displayfield`,`idfield`,`name`,`table_name`) VALUES ('name','id','id','vm_application_states') ; 
+INSERT IGNORE INTO `ds_column_form_label` (`active`,`allowempty`,`column_name`,`fieldgroup`,`field_path`,`flex`,`hidden`,`label`,`language`,`position`,`table_name`,`xtype`) VALUES
+('1','0','use_in_form','','Allgemein/Angaben','1','0','Im Backoffice-Formular freigeben','DE','2','vm_application_states','checkbox');
 INSERT IGNORE INTO `ds_access` (`append`,`delete`,`read`,`role`,`table_name`,`write`) VALUES ('0','0','0','_default_','vm_application_states','0') ; 
 INSERT IGNORE INTO `ds_access` (`append`,`delete`,`read`,`role`,`table_name`,`write`) VALUES ('1','1','1','administration','vm_application_states','1') ; 
 REPLACE INTO `docsystem_ds` (`table_name`) VALUES ('vm_application_states') ; 
