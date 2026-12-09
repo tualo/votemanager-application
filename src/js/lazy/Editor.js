@@ -83,10 +83,10 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
 
     fieldConfig: function (field, editable) {
         const label = Ext.String.htmlEncode(field.field_label);
-        const section = field.field_section ? Ext.String.htmlEncode(field.field_section) + ' / ' : '';
         const config = {
             xtype: 'textfield',
-            fieldLabel: section + label + (field.required ? ' *' : ''),
+            name: field.field_name,
+            fieldLabel: label + (field.required ? ' *' : ''),
             labelAlign: 'top',
             anchor: '100%',
             allowBlank: !field.required || !editable,
@@ -127,6 +127,26 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
         return config;
     },
 
+    formItems: function (fields, canWrite) {
+        const items = [];
+        const sections = new Map();
+        fields.forEach(field => {
+            const config = this.fieldConfig(field, canWrite && field.editable);
+            const section = field.field_section;
+            if (!section) {
+                items.push(config);
+                return;
+            }
+            if (!sections.has(section)) {
+                const fieldset = { xtype: 'fieldset', title: Ext.String.htmlEncode(section), items: [] };
+                sections.set(section, fieldset);
+                items.push(fieldset);
+            }
+            sections.get(section).items.push(config);
+        });
+        return items;
+    },
+
     openEditor: async function (email) {
         if (this.opening || this.editorWindow) {
             return;
@@ -146,11 +166,11 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
 
     showEditor: function (email, data) {
         const view = this;
-        const configs = data.fields.map(field => view.fieldConfig(field, data.canWrite && field.editable));
+        const items = view.formItems(data.fields, data.canWrite);
         const form = Ext.create('Ext.form.Panel', {
             scrollable: true,
             bodyPadding: 12,
-            items: configs.length ? configs : [{ xtype: 'component', html: 'Es sind keine sichtbaren Felder konfiguriert.' }]
+            items: items.length ? items : [{ xtype: 'component', html: 'Es sind keine sichtbaren Felder konfiguriert.' }]
         });
         const window = Ext.create('Ext.window.Window', {
             title: 'Bewerbung: ' + Ext.String.htmlEncode(email),
@@ -168,10 +188,9 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
                         return;
                     }
                     const changes = Object.create(null);
-                    data.fields.forEach(function (field, index) {
-                        const input = form.items.getAt(index);
-                        if (field.editable && input.isDirty()) {
-                            changes[field.field_name] = String(input.getValue() ?? '');
+                    form.getForm().getFields().each(function (input) {
+                        if (!input.readOnly && input.isDirty()) {
+                            changes[input.getName()] = String(input.getValue() ?? '');
                         }
                     });
                     if (!Object.keys(changes).length) {

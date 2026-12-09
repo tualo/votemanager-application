@@ -142,8 +142,10 @@ Sachbearbeitung.
    freigegeben. Die Freigabe gilt für alle Bewerbungen dieses Zustands im Mandanten.
 3. In `vm_application_fields` die gewünschten JSON-Schlüssel exakt als `field_name`
    eintragen (z. B. `vorname`). Typ, Label, Sektion, Reihenfolge, Pflichtfeld sowie
-   Sicht- und Bearbeitbarkeit können je Feld festgelegt werden. Die Installation
-   legt die Feldtypen, aber keine Felddefinitionen an.
+   Sicht- und Bearbeitbarkeit können je Feld festgelegt werden. Felder mit
+   derselben Sektion erscheinen in einem gemeinsamen Feldsatz; Felder ohne
+   Sektion bleiben ungruppiert. Die Installation legt die Feldtypen, aber
+   keine Felddefinitionen an.
 4. Der Sachbearbeitungsrolle `votemanager-application.read` zum Anzeigen und bei
    Bedarf zusätzlich `votemanager-application.write` zum Speichern zuweisen.
    Die Backoffice-Ansicht **Bewerbungen** ist unter `#votemanager-application`

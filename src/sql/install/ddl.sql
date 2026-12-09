@@ -23,7 +23,7 @@ insert ignore into `vm_application_states` (`id`, `name`) values
 (2, 'Angenommen'),
 (3, 'Abgelehnt');
 
-alter table vm_application_states add column if not exists `use_in_form` int not null default 0;
+alter table vm_application_states add column if not exists `use_in_form` tinyint not null default 0;
 /* Auswahllisten für das Kandidaturformular; Inhalte werden vom Admin gepflegt (siehe README.md) */
 
 create table if not exists `vm_application_wahlgruppen` (
