@@ -166,6 +166,10 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
 
     showEditor: function (email, data) {
         const view = this;
+        const editorSize = function () {
+            const viewport = Ext.getBody().getViewSize();
+            return { width: Math.round(viewport.width * 0.8), height: Math.round(viewport.height * 0.8) };
+        };
         const items = view.formItems(data.fields, data.canWrite);
         const form = Ext.create('Ext.form.Panel', {
             scrollable: true,
@@ -175,8 +179,7 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
         const window = Ext.create('Ext.window.Window', {
             title: 'Bewerbung: ' + Ext.String.htmlEncode(email),
             modal: true,
-            width: 650,
-            height: 540,
+            ...editorSize(),
             layout: 'fit',
             items: [form],
             listeners: { destroy: function () { view.editorWindow = null; } },
@@ -224,6 +227,10 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
                 text: 'Schließen',
                 handler: function () { window.close(); }
             }]
+        });
+        window.mon(Ext.GlobalEvents, 'resize', function () {
+            window.setSize(editorSize());
+            window.center();
         });
         view.editorWindow = window;
         window.show();
