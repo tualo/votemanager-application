@@ -127,8 +127,8 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
                     };
                     break;
             }
-            return config;
         }
+        return config;
     },
 
     formItems: function (fields, canWrite) {
