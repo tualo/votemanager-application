@@ -93,7 +93,7 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
             readOnly: !editable,
             value: field.value === null ? '' : String(field.value)
         };
-        if (typeof Ext.ClassManager.getByAlias('widget.' + field.field_type) !== 'function') {
+        if (typeof Ext.ClassManager.getByAlias('widget.' + field.field_type) == 'function') {
             config.xtype = field.field_type;
         } else {
             switch (field.field_type) {
