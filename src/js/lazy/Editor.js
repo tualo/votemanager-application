@@ -93,38 +93,42 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
             readOnly: !editable,
             value: field.value === null ? '' : String(field.value)
         };
-        switch (field.field_type) {
-            case 'langtext':
-                config.xtype = 'textareafield';
-                break;
-            case 'date':
-                config.emptyText = 'JJJJ-MM-TT';
-                break;
-            case 'boolean':
-                if (field.value === true || field.value === 1) {
-                    config.value = '1';
-                } else if (field.value === false || field.value === 0) {
-                    config.value = '0';
-                }
-                if (!['', '0', '1'].includes(config.value)) {
-                    throw new Error('Ungültiger gespeicherter Wert für: ' + field.field_label);
-                }
-                config.xtype = 'combobox';
-                config.queryMode = 'local';
-                config.editable = false;
-                config.valueField = 'value';
-                config.displayField = 'label';
-                config.store = {
-                    fields: ['value', 'label'],
-                    data: [
-                        ...(!field.required ? [{ value: '', label: 'Nicht angegeben' }] : []),
-                        { value: '1', label: 'Ja' },
-                        { value: '0', label: 'Nein' }
-                    ]
-                };
-                break;
+        if (typeof ClassManager.getByAlias('widget.' + field.field_type) !== 'function') {
+            config.xtype = field.field_type;
+        } else {
+            switch (field.field_type) {
+                case 'langtext':
+                    config.xtype = 'textareafield';
+                    break;
+                case 'date':
+                    config.emptyText = 'JJJJ-MM-TT';
+                    break;
+                case 'boolean':
+                    if (field.value === true || field.value === 1) {
+                        config.value = '1';
+                    } else if (field.value === false || field.value === 0) {
+                        config.value = '0';
+                    }
+                    if (!['', '0', '1'].includes(config.value)) {
+                        throw new Error('Ungültiger gespeicherter Wert für: ' + field.field_label);
+                    }
+                    config.xtype = 'combobox';
+                    config.queryMode = 'local';
+                    config.editable = false;
+                    config.valueField = 'value';
+                    config.displayField = 'label';
+                    config.store = {
+                        fields: ['value', 'label'],
+                        data: [
+                            ...(!field.required ? [{ value: '', label: 'Nicht angegeben' }] : []),
+                            { value: '1', label: 'Ja' },
+                            { value: '0', label: 'Nein' }
+                        ]
+                    };
+                    break;
+            }
+            return config;
         }
-        return config;
     },
 
     formItems: function (fields, canWrite) {
