@@ -2,188 +2,170 @@
 //- vm_application_wahlgruppen, vm_application_unterwahlgruppen,
 //- vm_application_funktionen, vm_application_beschaeftigte und
 //- vm_application_bezirke gepflegt (siehe README.md).
-- var wahlgruppen = dstable('vm_application_wahlgruppen').s('sortierung','asc').s('name','asc').get()
-- var unterwahlgruppen = dstable('vm_application_unterwahlgruppen').s('sortierung','asc').s('name','asc').get()
+// - var wahlgruppen = dstable('vm_application_wahlgruppen').s('sortierung','asc').s('name','asc').get()
+- var wahlgruppen = dstable('stimmzettel').s('id','asc').get()
+- var unterwahlgruppen = dstable('stimmzettelgruppen').s('id','asc').s('name','asc').get()
 - var funktionen = dstable('vm_application_funktionen').s('sortierung','asc').s('name','asc').get()
 - var beschaeftigte_liste = dstable('vm_application_beschaeftigte').s('sortierung','asc').s('name','asc').get()
 - var bezirke = dstable('vm_application_bezirke').s('sortierung','asc').s('name','asc').get()
 
 header.card__header
-    h1 Kandidaturformular
-    a.logout-link(href='?action=logout') Abmelden
+    | !{textMarkdown('vm/application/main-form/headline')}
 
-h2 Denken Sie daran:
-p.card__intro
-    | Ihre Kandidatur muss im Zeitraum vom 29.01. bis 25.02.2027 über dieses Online-Formular bei der IHK Berlin eingehen.
-    br
-    | Hiermit erkläre ich meine Kandidatur für die Vollversammlung der IHK Berlin 2027 zur Wahl.
+    a.logout-link(href='?action=logout')= text('vm/application/page/logout')
+| !{textMarkdown('vm/application/main-form/headline_2')}
+| !{textMarkdown('vm/application/main-form/text_1')}
 
 form.use-cms-preloader(method='post', action=vmFormAction)
 
     .form-field
-        label(for='wahlgruppe') Wahlgruppe 
-            span.optional – optional
+        label(for='wahlgruppe') #{text('vm/application/main-form/wahlgruppe') + ' '}
+            span.optional= text('vm/application/main-form/optional')
         select#wahlgruppe(name='wahlgruppe')
-            option(value='') Wahlgruppe auswählen
+            option(value='')= text('vm/application/main-form/wahlgruppe-placeholder')
             each wg in wahlgruppen
                 option(value=wg.id, selected=(formdata.wahlgruppe==wg.id)) #{wg.name}
 
     .form-field
-        label(for='unterwahlgruppe') Unterwahlgruppe 
-            span.optional – optional
+        label(for='unterwahlgruppe') #{text('vm/application/main-form/unterwahlgruppe') + ' '}
+            span.optional= text('vm/application/main-form/optional')
         select#unterwahlgruppe(name='unterwahlgruppe')
-            option(value='') Unterwahlgruppe auswählen
+            option(value='')= text('vm/application/main-form/unterwahlgruppe-placeholder')
             each uwg in unterwahlgruppen
                 option(value=uwg.id, data-wahlgruppe=uwg.wahlgruppe, selected=(formdata.unterwahlgruppe==uwg.id)) #{uwg.name}
 
     .form-field.form-field--narrow
-        label(for='titel') Titel
+        label(for='titel')= text('vm/application/main-form/titel')
         input#titel(type='text', name='titel', value=formdata.titel)
 
     .form-field
-        label(for='vorname') Vorname
-        input#vorname(type='text', name='vorname', required, value=formdata.vorname)
+        label(for='vorname')= text('vm/application/main-form/vorname')
+        input#vorname(type='text', name='vorname', required=true, value=formdata.vorname)
 
     .form-field
-        label(for='name') Name
-        input#name(type='text', name='name', required, value=formdata.name)
+        label(for='name')= text('vm/application/main-form/name')
+        input#name(type='text', name='name', required=true, value=formdata.name)
 
     .form-field.form-field--narrow
-        label(for='geburtsdatum') Geburtsdatum
-        input#geburtsdatum(type='date', name='geburtsdatum', value=formdata.geburtsdatum)
+        label(for='geburtsdatum')= text('vm/application/main-form/geburtsdatum')
+        input#geburtsdatum(type='date', name='geburtsdatum', required=true, value=formdata.geburtsdatum)
 
     .form-field
-        label(for='funktion') Vetretungsberechtigung/Funktion im Unternehmen
-        select#funktion(name='funktion')
-            option(value='') Funktion auswählen
+        label(for='funktion')= text('vm/application/main-form/funktion')
+        select#funktion(name='funktion', required=true)
+            option(value='')= text('vm/application/main-form/funktion-placeholder')
             each fkt in funktionen
                 option(value=fkt.id, selected=(formdata.funktion==fkt.id)) #{fkt.name}
 
     .form-field
-        label(for='firma') Name des IHK-zugehörigen Unternehmens
-        input#firma(type='text', name='firma', required, value=formdata.firma)
+        label(for='firma')= text('vm/application/main-form/firma')
+        input#firma(type='text', name='firma', required=true, value=formdata.firma)
 
     .form-field
-        label(for='strasse') Straße
-        input#strasse(type='text', name='strasse', value=formdata.strasse)
+        label(for='strasse')= text('vm/application/main-form/strasse')
+        input#strasse(type='text', name='strasse', required=true, value=formdata.strasse)
 
     .form-field
-        label(for='plz') PLZ
-        input#plz(type='text', name='plz', inputmode='numeric', value=formdata.plz)
+        label(for='plz')= text('vm/application/main-form/plz')
+        input#plz(type='text', name='plz', required=true, inputmode='numeric', value=formdata.plz)
 
     .form-field
-        label(for='ort') Ort
-        input#ort(type='text', name='ort', value=formdata.ort)
+        label(for='ort')= text('vm/application/main-form/ort')
+        input#ort(type='text', name='ort', required=true, value=formdata.ort)
 
     .form-field
-        label(for='mitgliedsnummer') Mitgliedernummer 
-            span.optional – optional
+        label(for='mitgliedsnummer') #{text('vm/application/main-form/mitgliedsnummer') + ' '}
+            span.optional= text('vm/application/main-form/optional')
         input#mitgliedsnummer(type='text', name='mitgliedsnummer', inputmode='numeric', value=formdata.mitgliedsnummer)
 
     .checkbox-field
-        input#waehlbarkeit(type='checkbox', name='waehlbarkeit', value='1', checked=(formdata.waehlbarkeit=='1'))
-        label(for='waehlbarkeit') Wählbarkeit
+        input#waehlbarkeit(type='checkbox', name='waehlbarkeit', value='1', required=true, checked=(formdata.waehlbarkeit=='1'))
+        label(for='waehlbarkeit') #{text('vm/application/main-form/waehlbarkeit')}
             span.checkbox-field__text
-                | Ich erkläre, dass ich zur Annahme der Wahl bereit bin und mir keine Tatsachen bekannt sind,
-                br
-                | die meine Wählbarkeit nach der Wahlordnung der IHK Berlin vom 01. Juli 2026 ausschließen.
-
+                | !{textMarkdown('vm/application/main-form/text_waehlbarkeit')}
     hr.form-divider
 
-    p.card__intro
-        | Erstellen Sie ein persönliches Profil für Ihre Kandidatur und stellen Sie sich durch Veröffentlichung in den verschiedensten IHK-Medien
-        | Ihren Wählerinnen und Wähler vor. Zudem stellen wir Ihnen für Ihr eigene Verwendung persönliche digitale Wahlwerbemittel zur Verfügung.
-        | Diese Angaben sind freiwillig und können in einem zweiten Schritt im Kandidatenportal bis zum 25. Februar 2027 ergänzt werden.
+    p.card__intro= text('vm/application/main-form/text_pers_profil')
 
     .form-field.form-field--medium
-        label(for='unternehmenstaetigkeit') Unternehmenstätigkeit 
-            span.optional – max. 50 Zeichen
+        label(for='unternehmenstaetigkeit') #{text('vm/application/main-form/unternehmenstaetigkeit') + ' '}
+            span.optional= text('vm/application/main-form/max-50')
         input#unternehmenstaetigkeit(type='text', name='unternehmenstaetigkeit', maxlength='50', value=formdata.unternehmenstaetigkeit)
 
     .form-field
-        label(for='beschaeftigte') Beschäftigte am Standort Berlin
+        label(for='beschaeftigte')= text('vm/application/main-form/beschaeftigte')
         select#beschaeftigte(name='beschaeftigte')
-            option(value='') Anzahl auswählen
+            option(value='')= text('vm/application/main-form/beschaeftigte-placeholder')
             each anzahl in beschaeftigte_liste
                 option(value=anzahl.id, selected=(formdata.beschaeftigte==anzahl.id)) #{anzahl.name}
 
     .checkbox-field
         input#fototermin(type='checkbox', name='fototermin', value='1', checked=(formdata.fototermin=='1'))
-        label(for='fototermin') Fototermin gewünscht
+        label(for='fototermin')= text('vm/application/main-form/fototermin')
 
     .form-field
-        label(for='bezirk') Bezirk 
-            span.optional – In welchem Bezirk ist Ihr Unternehmen ansässig?
+        label(for='bezirk') #{text('vm/application/main-form/bezirk') + ' '}
+            span.optional= text('vm/application/main-form/bezirk-hint')
         select#bezirk(name='bezirk')
-            option(value='') Bezirk auswählen
+            option(value='')= text('vm/application/main-form/bezirk-placeholder')
             each bez in bezirke
                 option(value=bez.id, selected=(formdata.bezirk==bez.id)) #{bez.name}
 
     .form-field
-        label(for='website') Website des Unternehmens
-        input#website(type='text', name='website', placeholder='www.mustername.de', value=formdata.website)
+        label(for='website')= text('vm/application/main-form/website')
+        input#website(type='text', name='website', placeholder=text('vm/application/main-form/website-placeholder'), value=formdata.website)
 
     .form-field
-        label(for='linkedin') LinkedIn
-        input#linkedin(type='text', name='linkedin', placeholder='www.linkedin.com/mustername', value=formdata.linkedin)
+        label(for='linkedin')= text('vm/application/main-form/linkedin')
+        input#linkedin(type='text', name='linkedin', placeholder=text('vm/application/main-form/linkedin-placeholder'), value=formdata.linkedin)
 
     .form-field
-        label(for='instagram') Instagram
-        input#instagram(type='text', name='instagram', placeholder='www.instagram.com/mustername', value=formdata.instagram)
+        label(for='instagram')= text('vm/application/main-form/instagram')
+        input#instagram(type='text', name='instagram', placeholder=text('vm/application/main-form/instagram-placeholder'), title=text('vm/application/main-form/instagram-format'), pattern='(?:https?://)?(?:www\\.)?instagram\\.com/(?!(?:p|reel|reels|stories|explore|accounts|direct|share|about|legal|developer|web)/?(?:[?#]|$))(?![A-Za-z0-9_.]*\\.\\.)[A-Za-z0-9_](?:[A-Za-z0-9_.]{0,28}[A-Za-z0-9_])?/?(?:\\?[^\\s#]*)?(?:#[^\\s]*)?', value=formdata.instagram)
 
     .form-field
-        label(for='tiktok') TikTok
-        input#tiktok(type='text', name='tiktok', placeholder='www.tiktok.com/@mustername', value=formdata.tiktok)
+        label(for='tiktok')= text('vm/application/main-form/tiktok')
+        input#tiktok(type='text', name='tiktok', placeholder=text('vm/application/main-form/tiktok-placeholder'), value=formdata.tiktok)
 
     .form-field
-        label(for='facebook') Facebook
-        input#facebook(type='text', name='facebook', placeholder='de-de.facebook.com/mustername', value=formdata.facebook)
+        label(for='facebook')= text('vm/application/main-form/facebook')
+        input#facebook(type='text', name='facebook', placeholder=text('vm/application/main-form/facebook-placeholder'), value=formdata.facebook)
 
     .form-field.form-field--medium
-        label(for='wahlslogan') Mein Wahlslogan 
-            span.optional – max. 50 Zeichen
-        input#wahlslogan(type='text', name='wahlslogan', maxlength='50', value=formdata.wahlslogan)
-        p.form-field__hint
-            | Mit welchem kurzen Slogan/Stichwort möchten Sie Ihr Profil ergänzen? Nur diese (und nicht das
-            | lange Statement) wird in der gedruckten Kandidatenübersicht mit den Wahlunterlagen verschickt.
+        label(for='wahlslogan') #{text('vm/application/main-form/wahlslogan') + ' '}
+            span.optional= text('vm/application/main-form/max-50')
+        input#wahlslogan(type='text', name='wahlslogan', placeholder=text('vm/application/main-form/wahlslogan-placeholder'), maxlength='50', value=formdata.wahlslogan)
+        p.form-field__hint #{text('vm/application/main-form/text_slogan')}
+
 
     .form-field
-        label(for='statement') Das will ich für die Berliner Wirtschaft erreichen 
-            span.optional – max. 500 Zeichen
+        label(for='statement') #{text('vm/application/main-form/statement') + ' '}
+            span.optional= text('vm/application/main-form/max-500')
         textarea#statement(name='statement', maxlength='500') #{formdata.statement}
-        p.form-field__hint
-            | Formulieren Sie hier Ihr individuelles Statement, z. B. was Ihnen als Unternehmerin oder Unternehmer wichtig ist oder wie sie sich jetzt schon für den Standort engagieren.
-            | Dieses ist Teil des digitalen Kandidatenprofils und wird auf der Wahlwebseite und im Stimmzettel veröffentlicht.
+        p.form-field__hint #{text('vm/application/main-form/text_statement')}
 
     hr.form-divider
 
-    h2 Für unseren weiteren Austausch und ggf. für die weitere Bearbeitung Ihres Profils
+    h2= text('vm/application/main-form/contact-title')
 
     .form-field.form-field--medium
-        label(for='telefon') Telefon
-        input#telefon(type='tel', name='telefon', value=formdata.telefon)
+        label(for='telefon')= text('vm/application/main-form/telefon')
+        input#telefon(type='tel', name='telefon', required=true, value=formdata.telefon)
 
-    h2 Hinweis zum Datenschutz
+    h2= text('vm/application/main-form/privacy-title')
 
     .checkbox-field
         input#datenschutz_kenntnis(type='checkbox', name='datenschutz_kenntnis', value='1', required, checked=(formdata.datenschutz_kenntnis=='1'))
-        label(for='datenschutz_kenntnis') Die IHK Berlin verarbeitet die für die Kandidatur erforderlichen personenbezogenen Daten
-            span.checkbox-field__text
-                | zum Zweck der Vorbereitung und Durchführung der Wahl zur Vollversammlung auf Grundlage
-                | von Art. 6 Abs. 1 lit. e DSGVO i. V. m. den einschlägigen Bestimmungen der Wahlordnung.
+        label(for='datenschutz_kenntnis') #{text('vm/application/main-form/privacy-label')}
+            span.checkbox-field__text= text('vm/application/main-form/privacy-text')
 
     .checkbox-field
-        input#einwilligung_veroeffentlichung(type='checkbox', name='einwilligung_veroeffentlichung', value='1', checked=(formdata.einwilligung_veroeffentlichung=='1'))
-        label(for='einwilligung_veroeffentlichung') Einwilligung zur Veröffentlichung:
-            span.checkbox-field__text
-                | Ich willige ein, dass die von mir freiwillig für mein
-                | Kandidatenprofil bereitgestellten Angaben und Inhalte zum Zweck der Vorstellung
-                | meiner Kandidatur in den hierfür vorgesehenen Medien der IHK Berlin, insbesondere
-                | auf der Wahlwebseite und in der Kandidatenpräsentation, veröffentlicht werden. Die
-                | Einwilligung ist freiwillig und kann jederzeit mit Wirkung für die Zukunft widerrufen werden.
+        input#einwilligung_veroeffentlichung(type='checkbox', name='einwilligung_veroeffentlichung', value='1', required, checked=(formdata.einwilligung_veroeffentlichung=='1'))
+        label(for='einwilligung_veroeffentlichung') #{text('vm/application/main-form/publication-label')}
+            span.checkbox-field__text= text('vm/application/main-form/publication-text')
 
     .button-row.sticky
         button.button.button--secondary(name='action', type='submit', value='Entwurf', formnovalidate) #{vmDraftLabel}
         button.button.button--primary(name='action', type='submit', value='Einreichen') #{vmSubmitLabel}
         .break
-        .notice-invalid  Hinweis: Erst wenn alle notwendigen Felder ausgefüllt sind, ist eine Übermittlung an die IHK möglich.
+        .notice-invalid= text('vm/application/main-form/required-fields-hint')

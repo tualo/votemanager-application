@@ -1,51 +1,47 @@
 //- Inhalt der Impressum-Seite (dev-preview/impress.png).
-//- Die [Platzhalter] werden vom Administrator direkt in diesem Template
+//- Die [Platzhalter] werden vom Administrator in pug-texts
 //- durch die verbindlichen Angaben ersetzt (Entwurfsstand der IHK Berlin).
 //- Wird von beiden Portalen (Bewerbung /kandidaten und Profil /profil)
 //- über die gemeinsame Seite /impressum genutzt.
 
-h2 Angaben gemäß § 5 DDG
+h2= text('vm/application/impressum/legal-title')
 
 p
-    strong Industrie- und Handelskammer zu Berlin
+    strong= text('vm/application/impressum/organisation')
     br
-    | Fasanenstraße 85
+    | #{text('vm/application/impressum/street')}
     br
-    | 10623 Berlin
+    | #{text('vm/application/impressum/city')}
 
 p
-    | Telefon: [+49 30 315 10-0]
+    | #{text('vm/application/impressum/phone')}
     br
-    | E-Mail: 
-    a(href='mailto:service@berlin.ihk.de') [service@berlin.ihk.de]
+    | #{text('vm/application/impressum/email-label') + ' '}
+    a(href='mailto:service@berlin.ihk.de')= text('vm/application/impressum/email')
     br
-    | Internet: 
-    a(href='https://www.ihk.de/berlin', target='_blank', rel='noopener') [www.ihk.de/berlin]
+    | #{text('vm/application/impressum/website-label') + ' '}
+    a(href='https://www.ihk.de/berlin', target='_blank', rel='noopener')= text('vm/application/impressum/website')
 
-h3 Vertretungsberechtigt
+h3= text('vm/application/impressum/representatives-title')
 p
-    | [Name], Präsident/in
+    | #{text('vm/application/impressum/president')}
     br
-    | [Name], Hauptgeschäftsführer/in
+    | #{text('vm/application/impressum/chief-executive')}
 
-h3 Rechtsform und Aufsicht
+h3= text('vm/application/impressum/supervision-title')
+p= text('vm/application/impressum/supervision')
+
+h3= text('vm/application/impressum/vat-title')
+p= text('vm/application/impressum/vat')
+
+h3= text('vm/application/impressum/responsibility-title')
 p
-    | Die IHK Berlin ist eine Körperschaft des öffentlichen Rechts. Zuständige
-    | Aufsichtsbehörde: [Senatsverwaltung für Wirtschaft, Energie und Betriebe, Berlin].
-
-h3 Umsatzsteuer-Identifikationsnummer
-p [DE XXX XXX XXX]
-
-h3 Verantwortlich für den Inhalt
-p
-    | [Name, Funktion]
+    | #{text('vm/application/impressum/responsible-person')}
     br
-    | Anschrift wie oben
+    | #{text('vm/application/impressum/responsible-address')}
 
-h2 Haftungshinweis
-p
-    | [Platzhalter: Hinweis zur Haftung für eigene Inhalte und für externe Links. Der
-    | verbindliche Text wird von der IHK Berlin geliefert und hier 1:1 eingesetzt.]
+h2= text('vm/application/impressum/liability-title')
+p= text('vm/application/impressum/liability')
 
-h2 Bildnachweise
-p [Platzhalter: Fotografen/Agentur, Kampagnenmotive IHK-Wahl 2027.]
+h2= text('vm/application/impressum/credits-title')
+p= text('vm/application/impressum/credits')

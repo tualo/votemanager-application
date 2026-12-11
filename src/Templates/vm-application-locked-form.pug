@@ -2,5 +2,5 @@
 //- kein Bearbeitungsformular; die Mitteilung zur Sperre wird über die
 //- infos-Liste in vm-application.pug ausgegeben (siehe vm-application-logic.pug).
 header.card__header
-    h1 Kandidaturformular
-    a.logout-link(href='?action=logout') Abmelden
+    h1= text('vm/application/locked-form/headline')
+    a.logout-link(href='?action=logout')= text('vm/application/page/logout')

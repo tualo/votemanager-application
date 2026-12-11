@@ -33,7 +33,7 @@ aufgerufen werden können:
 | Command | Zweck |
 |---|---|
 | `install-sql-votemanager-application --client=<MANDANT>` | legt die Tabellen an (`vm_application`, `vm_application_states`, Auswahllisten, `mail_otp_rate_limit`) |
-| `install-pug-votemanager-application --client=<MANDANT> [--force]` | installiert die Pug-Templates in `ds_pug_templates` |
+| `install-pug-votemanager-application --client=<MANDANT> [--force]` | installiert die Pug-Templates und ergänzt fehlende Standardtexte in `pug_texts` |
 | `install-scss-votemanager-application --client=<MANDANT> [--force]` | installiert die SCSS-Dateien in die Tabelle `scss` |
 
 **Wichtig:** Ohne `--force` werden nur fehlende Einträge ergänzt — eigene Anpassungen
@@ -72,8 +72,9 @@ Wenn die Seite unter einem anderen Pfad als `./kandidaten` läuft, muss die Vari
 
 ## 3. Branding anpassen
 
-Sämtliches Branding wird im Template **`vm-application-config`** gepflegt
-(Datenbank-Tabelle `ds_pug_templates`, z.B. über den Template-Editor im Backoffice):
+Das Template **`vm-application-config`** (Tabelle `ds_pug_templates`) steuert
+das Branding. Die Standardwerte für sichtbare Texte kommen aus `pug-texts`;
+URLs, Farben und andere technische Werte werden weiterhin im Template gepflegt.
 
 | Variable | Bedeutung |
 |---|---|
@@ -92,9 +93,25 @@ Sämtliches Branding wird im Template **`vm-application-config`** gepflegt
 (Tabelle `scss`) gepflegt: `$vm-primary` (Dunkelblau), `$vm-accent` (Orange),
 `$vm-gradient-mid` (Mittelton des Kopf-Verlaufs) u.a.
 
-Die projektspezifischen **Fließtexte** (Fristen, rechtliche Hinweise, Feldbeschriftungen)
-stehen direkt in den Templates `vm-application-mail-form`, `vm-application-otp-form`
-und `vm-application-main-form` und werden dort angepasst.
+### Portaltexte pflegen
+
+Standardtexte für das öffentliche Portal, die Bestätigungscode-Mail und das
+Impressum können unter `#pugtexts` bearbeitet werden. Die Schlüssel folgen
+`vm/application/<step>/<textname>`, z. B. `vm/application/main-form/vorname`.
+Platzhalter wie `%wahl%`, `%name%` und `%zahl%` werden bei der Ausgabe ersetzt.
+Auswahllisten und Formulareingaben kommen weiterhin aus den Fachtabellen.
+
+Wenn die Tabelle `pug_texts` bereits vorhanden ist, kann die
+[SQL-Datei](src/sql/install/pug_texts.sql) auch separat importiert werden:
+
+```bash
+mariadb --host=127.0.0.1 --default-character-set=utf8mb4 --database=MANDANT < src/sql/install/pug_texts.sql
+```
+
+Ein erneuter Import überschreibt keine bearbeiteten Texte, auch nicht bei
+`--force`. In bestehenden Installationen müssen zusätzlich die Pug-Templates
+aktualisiert werden. Texte aus individuell angepassten Templates vorher sichern
+und bei Bedarf in die passenden Textschlüssel übernehmen.
 
 ## 4. Auswahllisten pflegen
 
@@ -205,8 +222,8 @@ Beide Portale teilen sich die CMS-Seite `/impressum` (Template
 `vm-application-impressum`, angelegt durch
 `install-sql-votemanager-application-initial`). Die verbindlichen Angaben
 (§ 5 DDG, Vertretungsberechtigte, USt-ID, Haftungshinweis, Bildnachweise)
-pflegt der Administrator im Template **`vm-application-impressum-content`**
-(Tabelle `ds_pug_templates`) — die [Platzhalter] des Entwurfs dort 1:1 durch die
+pflegt der Administrator unter `vm/application/impressum/` in `pug-texts`.
+Die [Platzhalter] des Entwurfs dort 1:1 durch die
 gelieferten Texte ersetzen. Der Footer-Link „Impressum" (Variable
 `vmFooterLinks` in `vm-application-config`) zeigt standardmäßig auf
 `./impressum`.

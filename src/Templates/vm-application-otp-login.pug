@@ -23,10 +23,10 @@ if (cms.userdata.get('vm_application_state')=='wait_for_mail_address')
             - rate_limit_record = dstable('mail_otp_rate_limit').f('login','eq',cms.request('email')).getSingle()
 
         if ((!empty(rate_limit_record)) && (rate_limit_record.error_count > 3))
-            - warnings.push('Ein Login für diese Email ist derzeit nicht möglich - bitte versuchen Sie es zu einem späteren Zeitpunkt.')
+            - warnings.push(text('vm/application/mail-form/rate-limited'))
         //- Rate-Limit: frühestens alle 5 Minuten eine neue Code-Mail je Adresse
         else if ((!empty(rate_limit_record)) && (strtotime(rate_limit_record.last_mail_send) > strtotime('-5 minutes')))
-            - warnings.push('Ein Login für diese Email ist derzeit nicht möglich - bitte versuchen Sie es zu einem späteren Zeitpunkt.')
+            - warnings.push(text('vm/application/mail-form/rate-limited'))
         else 
             
             - cms.userdata.set('vm_application_state','wait_for_pin_input')
@@ -52,8 +52,8 @@ else if (cms.userdata.get('vm_application_state')=='wait_for_pin_input')
             if last_count===false
                 - cms.userdata.set('vm_application_state','wait_for_mail_address')
             else if last_count > 3
-                - warnings.push('Der Bestätigungscode ist nicht korrekt. Melden Sie sich neu an')
+                - warnings.push(text('vm/application/otp-form/restart'))
                 - cms.userdata.set('vm_application_state','wait_for_mail_address')
             else
                 - dstable('mail_otp_rate_limit').update({ 'login': cms.userdata.get('vm_application_email'), 'error_count': last_count + 1 })
-                - warnings.push('Der Bestätigungscode ist nicht korrekt. Bitte versuchen Sie es erneut.')
+                - warnings.push(text('vm/application/otp-form/retry'))

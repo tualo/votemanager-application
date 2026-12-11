@@ -31,7 +31,7 @@ if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
         - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
         - if (empty(formdata))
             - formdata = {}
-        - infos.push('Ihre Kandidatur wurde eingereicht. Das Bearbeiten ist erst wieder nach der Annahme durch die Kammer möglich.')
+        - infos.push(text('vm/application/locked-form/already-submitted'))
 
     else if ((cms.request('action')=='Entwurf') || (cms.request('action')=='Einreichen'))
         //- Formulardaten als JSON im Feld vm_application.form speichern
@@ -74,11 +74,11 @@ if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
         - formdata = fields
 
         if (cms.request('action')=='Entwurf')
-            - infos.push('Ihre Angaben wurden als Entwurf gespeichert.')
+            - infos.push(text('vm/application/main-form/draft-saved'))
         else
             //- Nach dem Einreichen ist der Datensatz sofort gesperrt
             - formLocked = true
-            - infos.push('Ihre Kandidatur wurde übermittelt. Das Bearbeiten ist erst wieder nach der Annahme durch die Kammer möglich.')
+            - infos.push(text('vm/application/locked-form/submitted'))
     else
         - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
         - if (empty(formdata))

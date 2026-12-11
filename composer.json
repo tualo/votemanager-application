@@ -22,8 +22,9 @@
     "php": ">=8.2",
     "tualo/cms": ">1.0.12",
     "tualo/extjscmplr": "^1.0",
+    "tualo/pug-texts": "^1.0",
     "tualo/sass": ">=1.0.20",
     "tualo/mail": ">=1.0"
   },
-  "version": "1.0.23"
+  "version": "1.0.24"
 }

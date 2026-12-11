@@ -17,6 +17,10 @@
         var live = form.querySelector('[aria-live]');
         var N = boxes.length;
         if (!N || !btn || !hidden) return;
+        var submitLabel = btn.textContent;
+        var oneDigit = form.getAttribute('data-one-digit');
+        var remainingDigits = form.getAttribute('data-remaining-digits');
+        var complete = form.getAttribute('data-complete');
 
         function focusAt(i) { boxes[Math.max(0, Math.min(N - 1, i))].focus(); }
         function sync() {
@@ -25,8 +29,11 @@
             hidden.value = code;
             var left = N - code.length;
             btn.disabled = left > 0;
-            btn.textContent = left ? 'Noch ' + left + (left === 1 ? ' Ziffer' : ' Ziffern') : 'Code bestätigen';
-            if (live) live.textContent = left ? '' : 'Alle sechs Ziffern eingegeben';
+            var pendingLabel = left === 1 ? oneDigit : remainingDigits;
+            btn.textContent = left && pendingLabel !== null
+                ? pendingLabel.replace('%zahl%', left)
+                : submitLabel;
+            if (live && complete !== null) live.textContent = left ? '' : complete;
         }
         function fill(start, text) {
             text.split('').slice(0, N - start).forEach(function (c, k) { boxes[start + k].value = c; });

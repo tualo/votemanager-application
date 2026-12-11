@@ -4,21 +4,18 @@
 //- die Server-Logik (vm-application-logic.pug) bleibt unverändert.
 //- Das zugehörige Skript liegt CSP-konform als externe Datei in js/lib/otp-input.js
 //- und wird über Routes/Js.php ausgeliefert.
-h1 Code bestätigen
-p.card__intro Wir haben Ihnen einen sechsstelligen Bestätigungscode per E-Mail gesendet.
-form.use-cms-preloader.otp-form(method='post', action=vmFormAction, novalidate)
+h1= text('vm/application/otp-form/headline')
+p.card__intro= text('vm/application/otp-form/intro')
+form.use-cms-preloader.otp-form(method='post', action=vmFormAction, novalidate, data-one-digit=text('vm/application/otp-form/one-digit'), data-remaining-digits=text('vm/application/otp-form/remaining-digits'), data-complete=text('vm/application/otp-form/complete'))
     fieldset.otp-set
-        legend.sr-only Bestätigungscode, sechs Ziffern
+        legend.sr-only= text('vm/application/otp-form/legend')
         .otp-row
-            input.otp-digit(type='text', inputmode='numeric', autocomplete='one-time-code', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 1 von 6', autofocus)
-            input.otp-digit(type='text', inputmode='numeric', autocomplete='off', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 2 von 6')
-            input.otp-digit(type='text', inputmode='numeric', autocomplete='off', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 3 von 6')
-            input.otp-digit(type='text', inputmode='numeric', autocomplete='off', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 4 von 6')
-            input.otp-digit(type='text', inputmode='numeric', autocomplete='off', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 5 von 6')
-            input.otp-digit(type='text', inputmode='numeric', autocomplete='off', pattern='[0-9]*', maxlength='6', aria-label='Ziffer 6 von 6')
+            - var digitLabel = text('vm/application/otp-form/digit-label')
+            each digit in [1, 2, 3, 4, 5, 6]
+                input.otp-digit(type='text', inputmode='numeric', autocomplete=(digit == 1 ? 'one-time-code' : 'off'), pattern='[0-9]*', maxlength='6', aria-label=str_replace('%zahl%', digit, digitLabel), autofocus=(digit == 1))
     input(type='hidden', name='pin')
-    button.button.otp-submit(type='submit', name='action', value='verify') Code bestätigen
+    button.button.otp-submit(type='submit', name='action', value='verify')= text('vm/application/otp-form/submit')
     |  
-    a(href=vmFormAction + '?action=logout') Abbrechen
+    a(href=vmFormAction + '?action=logout')= text('vm/application/otp-form/cancel')
     p.sr-only(aria-live='polite')
     script(src='./vm-application/otp-input.js', defer)

@@ -1,12 +1,12 @@
-h1 Herzlich willkommen
-p.card__intro beim Formular zur Einreichung ihrer Bewerbung zur Kandidatur bei der #{vmWahlName}
+h1= text('vm/application/mail-form/headline')
+p.card__intro= str_replace('%wahl%', vmWahlName, text('vm/application/mail-form/welcome'))
 p.card__intro
-    | Um zum Formular zu gelangen, melden Sie sich bitte mit Ihrer E-Mail-Adresse an,
+    | #{text('vm/application/mail-form/login-intro')}
     br
-    | im Anschluss wird Ihnen ein Zugangs PIN gemailt.
+    | #{text('vm/application/mail-form/login-hint')}
 form.use-cms-preloader(method='post', action=vmFormAction)
     .form-field
-        label(for='email') Ihre E-Mail-Adresse die Sie zur Bearbeitung Ihrer Angaben und den weiteren Austausch zu Ihrer Bewerbung verwenden möchten:
-        input#email(type='email', name='email', placeholder='muster@mail.de', autocomplete='email', required, autofocus)
-    button.button(type='submit',name='action',value='login') Bestätigungscode anfordern
+        label(for='email')= text('vm/application/mail-form/email')
+        input#email(type='email', name='email', placeholder=text('vm/application/mail-form/email-placeholder'), autocomplete='email', required, autofocus)
+    button.button(type='submit',name='action',value='login')= text('vm/application/mail-form/submit')
 

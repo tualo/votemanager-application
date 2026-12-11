@@ -4,37 +4,37 @@
 //- Farben werden separat in der scss-Datei vm-application/_variables.scss gepflegt.
 
 //- Seitentitel und Portal-Texte
-- var vmPortalTitle = 'Kandidatenportal | Wahl 2027'
-- var vmEyebrow = 'Kandidatur zur Wahl 2027'
-- var vmWahlName = 'Wahl 2027'
+- var vmPortalTitle = text('vm/application/page/title')
+- var vmEyebrow = text('vm/application/page/eyebrow')
+- var vmWahlName = text('vm/application/page/election-name')
 - var vmThemeColor = '#012642'
 
 //- Logo im Kopf- und Fußbereich
 - var vmLogoUrl = '/img/logo.svg'
-- var vmLogoAlt = 'WVD Dialog Marketing'
+- var vmLogoAlt = text('vm/application/page/logo-alt')
 - var vmLogoLink = 'https://wvd-dialog-marketing.de/'
 - var vmLogoWidth = 295
 - var vmLogoHeight = 56
 
 //- Kampagnen-Schriftzug rechts im Kopfbereich (leer lassen zum Ausblenden)
-- var vmBadgeLine1 = 'Nur mit dir.'
-- var vmBadgeLine2 = 'IHK-Wahl 2027'
+- var vmBadgeLine1 = text('vm/application/page/badge-line-1')
+- var vmBadgeLine2 = text('vm/application/page/badge-line-2')
 - var vmBadgeUrl = '/img/wahllogo.svg'
 
 //- Fußbereich
-- var vmFooterCompany = 'WVD Dialog Marketing GmbH'
-- var vmFooterLinks = [{ 'label': 'Impressum', 'href': './impressum' }, { 'label': 'Datenschutz', 'href': 'https://wvd-dialog-marketing.de/datenschutz' }]
+- var vmFooterCompany = text('vm/application/page/footer-company')
+- var vmFooterLinks = [{ 'label': text('vm/application/page/imprint-link'), 'href': './impressum' }, { 'label': text('vm/application/page/privacy-link'), 'href': 'https://wvd-dialog-marketing.de/datenschutz' }]
 
 //- Formular-Ziel (Pfad der CMS-Seite, auf der das Portal eingebunden ist)
 - var vmFormAction = './kandidaten'
 
 //- Button-Beschriftungen im Kandidaturformular
-- var vmDraftLabel = 'Speichern'
-- var vmSubmitLabel = 'Übermitteln an IHK'
+- var vmDraftLabel = text('vm/application/main-form/save-draft')
+- var vmSubmitLabel = text('vm/application/main-form/submit')
 
 //- Mail-Versand (Bestätigungscode)
 - var vmMailFrom = 'ich-hab-es-vergessen@ihk-wahl-berlin.de'
-- var vmMailOtpSubject = 'Ihr IHK Zugangs-PIN'
+- var vmMailOtpSubject = text('vm/application/otp-mail/subject')
 
 //- Stylesheet der Plattform (wird z.B. von votemanager-candidates überschrieben)
 - var vmStylesheet = './scss/vm.application.min.css'
