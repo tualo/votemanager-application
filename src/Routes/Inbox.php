@@ -10,7 +10,7 @@ use DirectoryTree\ImapEngine\Mailbox;
 use Tualo\Office\MailInbox\Imap\ImapInbox;
 use Tualo\Office\MailInbox\InboxInterface;
 
-class Js extends \Tualo\Office\Basic\RouteWrapper
+class Inbox extends \Tualo\Office\Basic\RouteWrapper
 {
     public static function scope(): string
     {
