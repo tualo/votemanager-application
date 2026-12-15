@@ -236,8 +236,10 @@ class Applications extends RouteWrapper
         if ($record === null) {
             return self::failure(404, 'Diese Bewerbung ist nicht verfügbar.');
         }
-        if ((int) $record['state'] !== self::SUBMITTED
-            || !hash_equals(self::editorData($db, $record)['version'], $input->version)) {
+        if (
+            (int) $record['state'] !== self::SUBMITTED
+            || !hash_equals(self::editorData($db, $record)['version'], $input->version)
+        ) {
             return self::conflict();
         }
         if (!filter_var($record['email'], FILTER_VALIDATE_EMAIL)) {
