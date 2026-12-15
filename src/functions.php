@@ -10,3 +10,4 @@ require_once "Scopes/ApplicationReadScope.php";
 require_once "Scopes/ApplicationWriteScope.php";
 require_once "Routes/Applications.php";
 require_once "Routes/Js.php";
+require_once "Routes/Inbox.php";
