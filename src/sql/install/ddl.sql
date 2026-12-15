@@ -21,9 +21,18 @@ insert ignore into `vm_application_states` (`id`, `name`) values
 (0, 'Anfrage'),
 (1, 'Eingereicht'),
 (2, 'Angenommen'),
-(3, 'Abgelehnt');
+(3, 'Abgelehnt'),
+(100, 'finalisiert');
+
+
 
 alter table vm_application_states add column if not exists `use_in_form` tinyint not null default 0;
+alter table vm_application_states add column if not exists `use_in_candidates_form` tinyint not null default 0;
+
+/*
+
+*/
+
 /* Auswahllisten für das Kandidaturformular; Inhalte werden vom Admin gepflegt (siehe README.md) */
 
 create table if not exists `vm_application_wahlgruppen` (
@@ -77,6 +86,29 @@ create table if not exists `vm_application` (
     primary key (`email`)
 );
 
+delimiter //
+
+
+INSERT ignore INTO system_settings (system_settings_id, label, datatype, property, min_quorum)
+VALUES ('vm_application.finalized', 'Finalisierungen ab dem', 'date', curdate()+interval 2 month, 1) //
+
+INSERT ignore INTO system_settings_user_access (system_settings_id, groupname) VALUES ('vm_application.finalized', 'administration') //
+
+create trigger if not exists `vm_application_before_update`
+before update on `vm_application`
+for each row
+begin
+    DECLARE message varchar(4000);
+    if new.state=100 and old.state<>100 then
+        if (getSystemSettingDate('vm_application.finalized')>now()) then
+            set message = concat('Finalisierung noch nicht erlaubt', ' bis ', getSystemSettingDate('vm_application.finalized'), '. (siehe Systemeinstellungen: vm_application.finalized)');
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = message;
+        end if;
+    end if;
+end//
+
+delimiter ;
+
 alter table vm_application add column if not exists  last_updated_by varchar(255) null;
 update vm_application set  last_updated_by = email where last_updated_by is null;
 
@@ -119,3 +151,7 @@ insert ignore into ds_access (`role`, `table_name`, `read`, `write`, `delete`, `
 ('public-cms', 'vm_application_bezirke', 1, 0, 0, 0, 1),
 ('administration', 'vm_application', 1, 1, 1, 1, 1),
 ('public-cms', 'vm_application', 1, 1, 0, 1, 1);
+
+
+-- optional: enable system versioning for the vm_application table
+-- ALTER TABLE vm_application ADD SYSTEM VERSIONING; 
