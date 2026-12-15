@@ -15,19 +15,22 @@ create table if not exists `vm_application_states` (
     primary key (`id`)
 );
 
-insert ignore into `vm_application_states` (`id`, `name`) values
-(-2, 'Zurückgezogen'),
-(-1, 'Entwurf'),
-(0, 'Anfrage'),
-(1, 'Eingereicht'),
-(2, 'Angenommen'),
-(3, 'Abgelehnt'),
-(100, 'finalisiert');
 
 
-
+-- use_in_form for applications
+-- use_in_candidates_form for accepted applications (> candidates)
 alter table vm_application_states add column if not exists `use_in_form` tinyint not null default 0;
 alter table vm_application_states add column if not exists `use_in_candidates_form` tinyint not null default 0;
+
+
+insert ignore into `vm_application_states` (`id`, `name`, `use_in_form`, `use_in_candidates_form`) values
+(-2, 'Zurückgezogen', 0, 0),
+(-1, 'Entwurf', 0, 0),
+(0, 'Anfrage', 0, 0),
+(1, 'Eingereicht', 1, 0),
+(2, 'Angenommen', 0, 1),
+(3, 'Abgelehnt', 0, 1),
+(100, 'finalisiert', 0, 1);
 
 /*
 
