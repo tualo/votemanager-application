@@ -230,7 +230,10 @@ class Applications extends RouteWrapper
         if ($db->execute_query(
             'update vm_application a
                 join vm_application_states s on s.id = a.state and s.use_in_form = 1
-                set a.form = json_merge_patch(a.form, convert(cast(? as binary) using utf8mb4))
+                set 
+                    a.form = json_merge_patch(a.form, convert(cast(? as binary) using utf8mb4)),
+                    a.last_updated_by = getSessionUser()
+
                 where a.email = ? and a.state = ? and cast(a.form as binary) = cast(? as binary)',
             [json_encode($changes, JSON_THROW_ON_ERROR), $record['email'], $record['state'], $record['form']]
         ) !== true) {
