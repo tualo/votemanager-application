@@ -24,7 +24,8 @@
     "tualo/extjscmplr": "^1.0",
     "tualo/pug-texts": "^1.0",
     "tualo/sass": ">=1.0.20",
-    "tualo/mail": ">=1.0"
+    "tualo/mail": ">=1.0",
+    "tualo/mail-inbox": ">=1.0"
   },
-  "version": "1.0.33"
+  "version": "1.0.34"
 }
