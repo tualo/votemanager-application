@@ -185,17 +185,22 @@ class Applications extends RouteWrapper
         }
 
         $data = self::editorData($db, $record);
+        App::logger('VMApplication')->warning('saveRecord ' . __LINE__);
         if (!hash_equals($data['version'], $input->version)) {
             App::logger('VMApplication')->warning('conflict');
 
             return self::conflict();
         }
+        App::logger('VMApplication')->warning('saveRecord ' . __LINE__);
 
         $form = self::decodeForm($record['form']);
+        App::logger('VMApplication')->warning('saveRecord ' . __LINE__);
         $changes = new stdClass();
         $editable = array_column(array_filter($data['fields'], static fn($field) => $field['editable']), null, 'field_name');
+        App::logger('VMApplication')->warning('saveRecord ' . __LINE__);
         foreach ($input->changes as $name => $value) {
             if (!isset($editable[$name])) {
+                App::logger('VMApplication')->warning('saveRecord ' . __LINE__);
                 return self::failure(403, 'Die Anfrage enthält ein nicht bearbeitbares Feld.');
             }
             $value = self::validateValue($editable[$name], $value);
