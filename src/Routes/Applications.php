@@ -12,6 +12,7 @@ use stdClass;
 use Tualo\Office\Basic\Route;
 use Tualo\Office\Basic\RouteWrapper;
 use Tualo\Office\Basic\TualoApplication as App;
+use Tualo\Office\DS\DSReadRoute;
 use Tualo\Office\VoteManagerApplication\Scopes\ApplicationReadScope;
 use Tualo\Office\VoteManagerApplication\Scopes\ApplicationWriteScope;
 
@@ -204,7 +205,7 @@ class Applications extends RouteWrapper
                 return self::failure(403, 'Die Anfrage enthält ein nicht bearbeitbares Feld.');
             }
             App::logger('VMApplication')->warning('saveRecord ' . __LINE__);
-            $value = self::validateValue($editable[$name], $value);
+            $value = self::validateValue($db, $editable[$name], $value);
             App::logger('VMApplication')->warning('saveRecord ' . __LINE__);
             if (($form->$name ?? null) !== $value) {
                 $changes->$name = $form->$name = $value;
@@ -238,7 +239,7 @@ class Applications extends RouteWrapper
         return $db->affected_rows === 1 ? [] : self::conflict();
     }
 
-    private static function validateValue(array $field, mixed $value): string
+    private static function validateValue(mysqli $db, array $field, mixed $value): string
     {
         $valid = is_string($value) && ($value === '' || match ($field['field_type']) {
             'text', 'langtext' => true,
@@ -249,14 +250,37 @@ class Applications extends RouteWrapper
                 && filter_var(preg_match('~^https?://~i', $value) ? $value : 'https://' . $value, FILTER_VALIDATE_URL) !== false,
             'email' => filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
             'boolean' => $value === '0' || $value === '1',
-            default => false,
+            default => str_starts_with($field['field_type'], 'combobox_')
+                && self::hasDsComboboxValue($db, $field['field_type'], $value),
         });
+
         App::logger('VMApplication')->warning('validateValue ' . __LINE__, ['field' => $field, 'value' => $value]);
 
         if (!$valid) {
             throw new InvalidArgumentException('Ungültiger Wert für: ' . $field['field_label']);
         }
         return $value;
+    }
+
+    private static function hasDsComboboxValue(mysqli $db, string $xtype, string $value): bool
+    {
+        $dropdown = self::select($db, "select c.table_name, lower(d.idfield) as idfield
+            from view_ds_combobox c
+            join ds_dropdownfields d on d.table_name = c.table_name and d.name = c.name
+            where binary concat('combobox_', c.table_name, '_', lower(c.name)) = ?",
+            [$xtype])->fetch_assoc();
+        if ($dropdown === null) {
+            return false;
+        }
+
+        $idField = $dropdown['idfield'];
+        $result = DSReadRoute::read(App::get('session')->getDB(), $dropdown['table_name'], [
+            'filter' => [['property' => $idField, 'operator' => '=', 'value' => $value]],
+            'count' => 0,
+            'limit' => 1,
+        ]);
+        $id = $result['data'][0][$idField] ?? null;
+        return (is_string($id) || is_int($id)) && (string) $id === $value;
     }
 
     private static function conflict(): array

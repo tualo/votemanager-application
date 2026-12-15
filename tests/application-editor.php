@@ -25,10 +25,47 @@ namespace Tualo\Office\Basic {
     }
 
     class RouteWrapper {}
+
+    class TualoApplication
+    {
+        public static \mysqli $db;
+
+        public static function logger(string $name): object
+        {
+            return new class {
+                public function warning(mixed ...$args): void {}
+            };
+        }
+
+        public static function get(string $key): object
+        {
+            return new class {
+                public function getDB(): \mysqli
+                {
+                    return TualoApplication::$db;
+                }
+            };
+        }
+    }
+}
+
+namespace Tualo\Office\DS {
+    class DSReadRoute
+    {
+        public static function read(\mysqli $db, string $table, array $request): array
+        {
+            [$filter] = $request['filter'];
+            \expect($table === 'stimmzettel' && $filter['property'] === 'id'
+                && $filter['operator'] === '=', 'Combobox metadata must select the configured dataset and ID field');
+            return ['data' => $db->execute_query('select id from available_ballots where id = ?', [$filter['value']])
+                ->fetch_all(MYSQLI_ASSOC)];
+        }
+    }
 }
 
 namespace {
     use Tualo\Office\Basic\Route;
+    use Tualo\Office\Basic\TualoApplication;
     use Tualo\Office\VoteManagerApplication\Routes\Applications;
 
     require __DIR__ . '/../src/Scopes/ApplicationReadScope.php';
@@ -48,6 +85,13 @@ namespace {
     }
     $db = new mysqli('127.0.0.1', 'root', '', 'vm_editor_test', $port);
     $db->set_charset('utf8mb4');
+    TualoApplication::$db = $db;
+    $db->query('create temporary table ds_dropdownfields (table_name varchar(128), name varchar(100), idfield varchar(100))');
+    $db->query('create temporary table view_ds_combobox (table_name varchar(128), name varchar(100))');
+    $db->query('create temporary table available_ballots (id int primary key)');
+    $db->query("insert into ds_dropdownfields values ('stimmzettel', 'id', 'id'), ('unregistered', 'id', 'id')");
+    $db->query("insert into view_ds_combobox values ('stimmzettel', 'id')");
+    $db->query('insert into available_ballots values (7)');
     $db->query('create temporary table vm_application_states (id int primary key, name varchar(100), use_in_form int not null default 0)');
     $db->query('create temporary table vm_application (email varchar(255) primary key, state int, form json not null)');
     $db->query('create temporary table vm_application_fields_types (field_type varchar(255) primary key)');
@@ -56,13 +100,16 @@ namespace {
         field_section varchar(255), field_required int, field_backend_visible int, field_backend_editable int, sort_order int
     )');
     $db->query("insert into vm_application_states values (1, 'Eingereicht', 1), (2, 'Angenommen', 0)");
-    $db->query("insert into vm_application_fields_types values ('text'), ('boolean'), ('date')");
+    $db->query("insert into vm_application_fields_types values
+        ('text'), ('boolean'), ('date'), ('combobox_stimmzettel_id'), ('combobox_unregistered_id')");
     $db->query("insert into vm_application_fields values
         ('name', 'Name', 'text', 'Person', 1, 1, 1, 0),
         ('birthday', 'Geburtstag', 'date', 'Person', 0, 1, 1, 1),
         ('flag', 'Merkmal', 'boolean', 'Person', 1, 1, 1, 2),
         ('frozen', 'Geschützt', 'text', null, 0, 1, 0, 3),
-        ('hidden', 'Verborgen', 'text', null, 0, 0, 1, 4)");
+        ('hidden', 'Verborgen', 'text', null, 0, 0, 1, 4),
+        ('ballot', 'Stimmzettel', 'combobox_stimmzettel_id', null, 0, 1, 1, 5),
+        ('unregistered', 'Unbekannte Auswahl', 'combobox_unregistered_id', null, 0, 1, 1, 6)");
     $email = 'a@example.invalid';
     $form = '{"name":"Vorher","flag":"1","hidden":"intern","frozen":"fix","other":{"n":18446744073709551615}}';
     $db->execute_query('insert into vm_application values (?, 1, ?), (?, 2, ?)',
@@ -77,7 +124,7 @@ namespace {
     expect($list === ['data' => [['email' => $email, 'state' => 'Eingereicht']], 'total' => 1], 'Only enabled records are listed');
     expect($call('loadRecord', $db, 'b@example.invalid') === null, 'Disabled record cannot be opened');
     $data = $call('editorData', $db, $call('loadRecord', $db, $email));
-    expect(array_column($data['fields'], 'field_name') === ['name', 'birthday', 'flag', 'frozen'], 'Hidden fields excluded, order preserved');
+    expect(array_column($data['fields'], 'field_name') === ['name', 'birthday', 'flag', 'frozen', 'ballot', 'unregistered'], 'Hidden fields excluded, order preserved');
     expect($data['fields'][3]['editable'] === false && !$data['canWrite'], 'Read-only data is marked');
     $save = static fn(array $changes) => $call('saveRecord', $db, (object) [
         'email' => $email, 'version' => $data['version'], 'changes' => (object) $changes,
@@ -85,20 +132,25 @@ namespace {
     foreach (['hidden', 'frozen', 'other'] as $name) {
         expect($save([$name => 'update'])['success'] === false && http_response_code() === 403, 'Uneditable change rejected');
     }
-    foreach ([['name' => ' '], ['birthday' => '2025-02-29']] as $invalid) {
+    foreach ([['name' => ' '], ['birthday' => '2025-02-29'], ['ballot' => '8'], ['ballot' => '07'],
+        ['ballot' => ['7']], ['unregistered' => '7']] as $invalid) {
         try {
             $save($invalid);
             throw new RuntimeException('Invalid field accepted');
         } catch (InvalidArgumentException) {
         }
     }
-    expect($save(['name' => 'Neu', 'flag' => '0']) === [], 'Valid changes saved, including false');
+    expect($save(['name' => 'Neu', 'flag' => '0', 'ballot' => '7']) === [], 'Valid changes saved, including false and a DS ID');
     $saved = $call('loadRecord', $db, $email);
     $decoded = json_decode($saved['form'], true, flags: JSON_BIGINT_AS_STRING | JSON_THROW_ON_ERROR);
     expect($decoded === ['name' => 'Neu', 'flag' => '0', 'hidden' => 'intern', 'frozen' => 'fix',
-        'other' => ['n' => '18446744073709551615']], 'JSON patch preserves unrelated fields and precision');
+        'other' => ['n' => '18446744073709551615'], 'ballot' => '7'], 'JSON patch preserves unrelated fields and precision');
     expect((int) $saved['state'] === 1, 'Save did not change status');
     expect($save(['name' => 'Veraltet'])['success'] === false && http_response_code() === 409, 'Stale writes are rejected');
+    $latest = $call('editorData', $db, $saved);
+    expect($call('saveRecord', $db, (object) [
+        'email' => $email, 'version' => $latest['version'], 'changes' => (object) ['ballot' => ''],
+    ]) === [], 'Optional DS value can be cleared');
     $db->query('update vm_application_states set use_in_form = 0 where id = 1');
     expect($save(['name' => 'Gesperrt'])['success'] === false && http_response_code() === 404, 'Revoked record cannot be saved');
     echo "Application editor checks passed.\n";

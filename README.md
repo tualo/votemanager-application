@@ -178,6 +178,9 @@ Die Ansicht zeigt nur freigegebene Bewerbungen und sichtbare Felder. Schreibgesc
 Felder, nicht konfigurierte JSON-Schlüssel, Login-Adresse und Status werden nicht
 verändert. Wenn sich der sichtbare Datenstand oder die Feldkonfiguration seit dem
 Öffnen geändert hat, muss die Bewerbung vor dem Speichern neu geöffnet werden.
+Bei DS-Comboboxen (z. B. `combobox_stimmzettel_id`) akzeptiert der Editor nur
+IDs, die über den konfigurierten DS-Store lesbar sind. Optionale Felder dürfen
+wie bisher leer bleiben.
 
 ### Öffentliches Kandidatenportal
 
