@@ -83,6 +83,7 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
 
     fieldConfig: function (field, editable) {
         const label = Ext.String.htmlEncode(field.field_label);
+        console.log('fieldConfig', arguments)
         const config = {
             xtype: 'textfield',
             name: field.field_name,
