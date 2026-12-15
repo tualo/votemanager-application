@@ -135,9 +135,11 @@ class Applications extends RouteWrapper
     {
         $form = self::decodeForm($record['form']);
         $fields = self::fields($db);
+        App::logger('VMApplication')->warning('editorData ' . __LINE__);
         foreach ($fields as &$field) {
             $value = $form->{$field['field_name']} ?? null;
             if ($value !== null && !is_scalar($value)) {
+                App::logger('VMApplication')->warning('editorData ' . __LINE__);
                 throw new RuntimeException('Ein sichtbares Bewerbungsfeld enthält keinen einfachen Wert.');
             }
             $field['value'] = $value;
@@ -145,6 +147,7 @@ class Applications extends RouteWrapper
             $field['required'] = (bool) $field['required'];
         }
         unset($field);
+        App::logger('VMApplication')->warning('editorData ' . __LINE__);
         return [
             'fields' => $fields,
             'canWrite' => Route::canAccessByScope(ApplicationWriteScope::identifier()),
@@ -180,6 +183,7 @@ class Applications extends RouteWrapper
         if ($record === null) {
             return self::failure(404, 'Diese Bewerbung ist nicht verfügbar.');
         }
+
         $data = self::editorData($db, $record);
         if (!hash_equals($data['version'], $input->version)) {
             App::logger('VMApplication')->warning('conflict');
