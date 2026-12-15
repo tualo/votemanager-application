@@ -22,9 +22,9 @@ use Tualo\Office\VoteManagerApplication\Scopes\ApplicationWriteScope;
 
 class Applications extends RouteWrapper
 {
-    private const PATH = '/votemanager-application';
-    private const AVAILABLE = 'from vm_application a
-        join vm_application_states s on s.id = a.state and s.use_in_form = 1';
+    protected const PATH = '/votemanager-application';
+    protected const RELEASE_COLUMN = 'use_in_form';
+    protected const FIELD_TABLE = 'vm_application_fields';
     private const SUBMITTED = 1;
     private const DECISION_STATES = ['accept' => 2, 'reject' => 3];
     private const DECISION_TEXTS = 'vm/application/backoffice/decision/';
@@ -36,56 +36,73 @@ class Applications extends RouteWrapper
 
     public static function register()
     {
-        Route::add(self::PATH . '/access', static function () {
-            self::respond(static fn() => ['canRead' => Route::canAccessByScope(self::scope())]);
+        self::registerEditorRoutes(dirname(__DIR__) . '/js/lazy/Editor.js');
+        self::registerWriteRoute('/decision', static fn(mysqli $db, stdClass $input) =>
+            self::decideRecord($db, $input, self::sendDecisionMail(...)));
+    }
+
+    protected static function writeScope(): string
+    {
+        return ApplicationWriteScope::identifier();
+    }
+
+    protected static function canEdit(array $record): bool
+    {
+        return true;
+    }
+
+    protected static function editorActions(array $record): array
+    {
+        return (int) $record['state'] === self::SUBMITTED
+            && Route::canAccessByScope(self::writeScope())
+            ? ['decisionDialogs' => self::decisionDialogs()] : [];
+    }
+
+    protected static function registerEditorRoutes(string $editorFile): void
+    {
+        Route::add(static::PATH . '/access', static function () {
+            self::respond(static fn() => ['canRead' => Route::canAccessByScope(static::scope())]);
         }, ['get'], true);
 
-        Route::add(self::PATH . '/Editor\.js', static function () {
+        Route::add(static::PATH . '/Editor\.js', static function () use ($editorFile) {
             App::contenttype('application/javascript');
-            App::etagFile(dirname(__DIR__) . '/js/lazy/Editor.js', true);
+            App::etagFile($editorFile, true);
             Route::$finished = true;
-        }, ['get'], true, [], self::scope());
+        }, ['get'], true, [], static::scope());
 
-        Route::add(self::PATH . '/records', static function () {
+        Route::add(static::PATH . '/records', static function () {
             self::respond(static fn() => self::listRecords(self::db()));
-        }, ['get'], true, [], self::scope());
+        }, ['get'], true, [], static::scope());
 
-        Route::add(self::PATH . '/record', static function () {
+        Route::add(static::PATH . '/record', static function () {
             self::respond(static function () {
                 $db = self::db();
                 $record = self::loadRecord($db, self::email($_GET['email'] ?? null));
                 if ($record === null) {
                     return self::failure(404, 'Diese Bewerbung ist nicht verfügbar.');
                 }
-                $data = self::editorData($db, $record);
-                if ($data['canWrite'] && (int) $record['state'] === self::SUBMITTED) {
-                    $data['decisionDialogs'] = self::decisionDialogs();
-                }
-                return $data;
+                return self::editorData($db, $record) + static::editorActions($record);
             });
-        }, ['get'], true, [], self::scope());
+        }, ['get'], true, [], static::scope());
 
-        Route::add(self::PATH . '/record', static function () {
-            self::respond(static function () {
-                if (!Route::canAccessByScope(self::scope())) {
+        self::registerWriteRoute('/record', static function (mysqli $db, stdClass $input) {
+            if (!(($input->changes ?? null) instanceof stdClass)) {
+                throw new InvalidArgumentException('Änderungen müssen angegeben werden.');
+            }
+            return self::saveRecord($db, $input);
+        });
+    }
+
+    protected static function registerWriteRoute(string $path, callable $action): void
+    {
+        Route::add(static::PATH . $path, static function () use ($action) {
+            self::respond(static function () use ($action) {
+                if (!Route::canAccessByScope(static::scope())) {
                     return self::failure(403, 'Keine Berechtigung für Bewerbungen.');
                 }
-                $input = self::requestBody();
-                if (!(($input->changes ?? null) instanceof stdClass)) {
-                    throw new InvalidArgumentException('Änderungen müssen angegeben werden.');
-                }
-                return self::saveRecord(self::db(), $input);
+                return $action(self::db(), self::requestBody());
             });
-        }, ['post'], true, [], ApplicationWriteScope::identifier());
-
-        Route::add(self::PATH . '/decision', static function () {
-            self::respond(static function () {
-                if (!Route::canAccessByScope(self::scope())) {
-                    return self::failure(403, 'Keine Berechtigung für Bewerbungen.');
-                }
-                return self::decideRecord(self::db(), self::requestBody(), self::sendDecisionMail(...));
-            });
-        }, ['post'], true, [], ApplicationWriteScope::identifier());
+        }, ['post'], true, [], static::writeScope());
     }
 
     private static function db(): mysqli
@@ -110,7 +127,7 @@ class Applications extends RouteWrapper
         if (!is_string($search) || strlen($search) > 1020 || $start === false) {
             throw new InvalidArgumentException('Ungültige Such- oder Seitenparameter.');
         }
-        $where = self::AVAILABLE . ' where locate(?, a.email) > 0';
+        $where = 'from vm_application a ' . self::releasedJoin() . ' where locate(?, a.email) > 0';
         $total = self::select($db, 'select count(*) ' . $where, [$search])->fetch_row();
         $data = self::select($db, 'select a.email, s.name as state, a.last_updated_by, a.updated_at ' . $where . ' order by a.email limit 50 offset ?', [
             $search,
@@ -119,7 +136,7 @@ class Applications extends RouteWrapper
         return ['data' => $data, 'total' => (int) $total[0]];
     }
 
-    private static function email(mixed $value): string
+    protected static function email(mixed $value): string
     {
         if (!is_string($value) || $value === '' || strlen($value) > 1020) {
             throw new InvalidArgumentException('Keine gültige Bewerbungskennung angegeben.');
@@ -127,17 +144,22 @@ class Applications extends RouteWrapper
         return $value;
     }
 
-    private static function loadRecord(mysqli $db, string $email): ?array
+    protected static function releasedJoin(): string
+    {
+        return 'join vm_application_states s on s.id = a.state and s.' . static::RELEASE_COLUMN . ' = 1';
+    }
+
+    protected static function loadRecord(mysqli $db, string $email): ?array
     {
         return self::select($db, 'select a.email, a.state, cast(a.form as binary) as form '
-            . self::AVAILABLE . ' where a.email = ?', [$email])->fetch_assoc();
+            . 'from vm_application a ' . self::releasedJoin() . ' where a.email = ?', [$email])->fetch_assoc();
     }
 
     private static function fields(mysqli $db): array
     {
         return self::select($db, 'select f.field_name, f.field_label, t.field_type, f.field_section,
                 f.field_required = 1 as required, f.field_backend_editable = 1 as editable
-            from vm_application_fields f
+            from ' . static::FIELD_TABLE . ' f
             join vm_application_fields_types t on t.field_type = f.field_type
             where f.field_backend_visible = 1
             order by f.sort_order, f.field_name')->fetch_all(MYSQLI_ASSOC);
@@ -156,7 +178,7 @@ class Applications extends RouteWrapper
         return $form;
     }
 
-    private static function editorData(mysqli $db, array $record): array
+    protected static function editorData(mysqli $db, array $record): array
     {
         $form = self::decodeForm($record['form']);
         $fields = self::fields($db);
@@ -175,7 +197,7 @@ class Applications extends RouteWrapper
         App::logger('VMApplication')->warning('editorData ' . __LINE__);
         return [
             'fields' => $fields,
-            'canWrite' => Route::canAccessByScope(ApplicationWriteScope::identifier()),
+            'canWrite' => static::canEdit($record) && Route::canAccessByScope(static::writeScope()),
             'version' => hash('sha256', json_encode([$record['email'], $record['state'], $fields], JSON_THROW_ON_ERROR)),
         ];
     }
@@ -289,35 +311,43 @@ class Applications extends RouteWrapper
 
     private static function sendDecisionMail(string $email, string $decision): void
     {
+        self::sendTemplateMail($email, self::decisionText('mail/' . $decision . '/subject'), 'vm-application-decision-mail', [
+            'greeting' => self::decisionText('mail/greeting'),
+            'message' => self::decisionText('mail/' . $decision . '/message'),
+            'closing' => self::decisionText('mail/closing'),
+        ]);
+    }
+
+    protected static function sendTemplateMail(string $email, string $subject, string $template, array $data): void
+    {
         $db = App::get('session')->getDB();
         $from = App::configuration('mail', 'force_mail_from', null)
             ?? $db->singleValue("select smtp_user v from mail_config where id = 'default'", [], 'v');
         if (!filter_var($from, FILTER_VALIDATE_EMAIL)) {
             throw new RuntimeException('Keine gültige Absenderadresse konfiguriert.');
         }
-        $html = (new PUG2($db))->render('vm-application-decision-mail', [
-            'greeting' => self::decisionText('mail/greeting'),
-            'message' => self::decisionText('mail/' . $decision . '/message'),
-            'closing' => self::decisionText('mail/closing'),
-        ]);
+        $html = (new PUG2($db))->render($template, $data);
         if (trim($html) === '') {
             throw new RuntimeException('Die E-Mail-Vorlage ist leer.');
         }
         PugMail::send([
             'mailfrom' => $from,
             'mailto' => $email,
-            'mailsubject' => self::decisionText('mail/' . $decision . '/subject'),
+            'mailsubject' => $subject,
             'mailbody' => $html,
         ]);
     }
 
-    private static function saveRecord(mysqli $db, stdClass $input): array
+    protected static function saveRecord(mysqli $db, stdClass $input): array
     {
         $record = self::loadRecord($db, self::email($input->email ?? null));
         App::logger('VMApplication')->warning('saveRecord');
 
         if ($record === null) {
             return self::failure(404, 'Diese Bewerbung ist nicht verfügbar.');
+        }
+        if (!static::canEdit($record)) {
+            return self::conflict();
         }
 
         $data = self::editorData($db, $record);
@@ -363,8 +393,7 @@ class Applications extends RouteWrapper
 
         // Check the state and the exact snapshot again in the update to prevent lost writes.
         if ($db->execute_query(
-            'update vm_application a
-                join vm_application_states s on s.id = a.state and s.use_in_form = 1
+            'update vm_application a ' . self::releasedJoin() . '
                 set 
                     a.form = json_merge_patch(a.form, convert(cast(? as binary) using utf8mb4)),
                     a.last_updated_by = getSessionUser()
@@ -391,8 +420,6 @@ class Applications extends RouteWrapper
             default => str_starts_with($field['field_type'], 'combobox_')
                 && self::hasDsComboboxValue($db, $field['field_type'], $value),
         });
-
-        App::logger('VMApplication')->warning('validateValue ' . __LINE__, ['field' => $field, 'value' => $value]);
 
         if (!$valid) {
             throw new InvalidArgumentException('Ungültiger Wert für: ' . $field['field_label']);
@@ -424,12 +451,12 @@ class Applications extends RouteWrapper
         return (is_string($id) || is_int($id)) && (string) $id === $value;
     }
 
-    private static function conflict(): array
+    protected static function conflict(): array
     {
         return self::failure(409, 'Die Bewerbung oder Freigabe wurde geändert. Bitte öffnen Sie die Bewerbung erneut.');
     }
 
-    private static function failure(int $status, string $message): array
+    protected static function failure(int $status, string $message): array
     {
         http_response_code($status);
         return ['success' => false, 'msg' => $message];

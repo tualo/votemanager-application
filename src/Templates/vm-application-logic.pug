@@ -13,8 +13,8 @@ include vm-application-otp-login
 
 //- Direkt nach erfolgreichem Login: Bewerbungsdatensatz sicherstellen
 if (otpJustVerified)
-    - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
-    - if (empty(formdata))
+    - var existingApplication = dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingle()
+    - if (empty(existingApplication))
         - dstable('vm_application').insert( { 'email': cms.userdata.get('vm_application_email'),   'state': -1, 'form': json_encode({}), 'last_updated_by': cms.userdata.get('vm_application_email')})
         - formdata = {}
 
@@ -26,12 +26,13 @@ if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
     if ((vmRecordState == 2) && (redirectToProfile) && (!empty(redirectToProfileUrl)))
         - cms.relocate(redirectToProfileUrl)
 
-    - formLocked = (vmRecordState == 1)
+    - formLocked = ((vmRecordState === false) || ((vmRecordState != -1) && (vmRecordState != 0)))
     if (formLocked)
         - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
         - if (empty(formdata))
             - formdata = {}
-        - infos.push(text('vm/application/locked-form/already-submitted'))
+        if (vmRecordState == 1)
+            - infos.push(text('vm/application/locked-form/already-submitted'))
 
     else if ((cms.request('action')=='Entwurf') || (cms.request('action')=='Einreichen'))
         - fields['last_updated_by'] = cms.userdata.get('vm_application_email')
