@@ -88,7 +88,8 @@ class Applications extends RouteWrapper
         $where = self::AVAILABLE . ' where locate(?, a.email) > 0';
         $total = self::select($db, 'select count(*) ' . $where, [$search])->fetch_row();
         $data = self::select($db, 'select a.email, s.name as state ' . $where . ' order by a.email limit 50 offset ?', [
-            $search, $start,
+            $search,
+            $start,
         ])->fetch_all(MYSQLI_ASSOC);
         return ['data' => $data, 'total' => (int) $total[0]];
     }
@@ -174,11 +175,15 @@ class Applications extends RouteWrapper
     private static function saveRecord(mysqli $db, stdClass $input): array
     {
         $record = self::loadRecord($db, self::email($input->email ?? null));
+        App::logger('VMApplication')->warning('saveRecord');
+
         if ($record === null) {
             return self::failure(404, 'Diese Bewerbung ist nicht verfügbar.');
         }
         $data = self::editorData($db, $record);
         if (!hash_equals($data['version'], $input->version)) {
+            App::logger('VMApplication')->warning('conflict');
+
             return self::conflict();
         }
 
@@ -194,22 +199,29 @@ class Applications extends RouteWrapper
                 $changes->$name = $form->$name = $value;
             }
         }
+
+        App::logger('VMApplication')->warning(__LINE__);
+
         foreach ($editable as $name => $field) {
             $value = $form->$name ?? null;
             if ($field['required'] && ($value === null || (is_string($value) && trim($value) === ''))) {
                 throw new InvalidArgumentException('Pflichtfeld fehlt: ' . $field['field_label']);
             }
         }
+        App::logger('VMApplication')->warning(__LINE__);
         if (get_object_vars($changes) === []) {
             return [];
         }
+        App::logger('VMApplication')->warning(__LINE__);
 
         // Check the state and the exact snapshot again in the update to prevent lost writes.
-        if ($db->execute_query('update vm_application a
+        if ($db->execute_query(
+            'update vm_application a
                 join vm_application_states s on s.id = a.state and s.use_in_form = 1
                 set a.form = json_merge_patch(a.form, convert(cast(? as binary) using utf8mb4))
                 where a.email = ? and a.state = ? and cast(a.form as binary) = cast(? as binary)',
-            [json_encode($changes, JSON_THROW_ON_ERROR), $record['email'], $record['state'], $record['form']]) !== true) {
+            [json_encode($changes, JSON_THROW_ON_ERROR), $record['email'], $record['state'], $record['form']]
+        ) !== true) {
             throw new RuntimeException('Bewerbung konnte nicht gespeichert werden: ' . $db->errno);
         }
         return $db->affected_rows === 1 ? [] : self::conflict();
