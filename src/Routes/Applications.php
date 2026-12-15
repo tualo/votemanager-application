@@ -203,7 +203,9 @@ class Applications extends RouteWrapper
                 App::logger('VMApplication')->warning('saveRecord ' . __LINE__);
                 return self::failure(403, 'Die Anfrage enthält ein nicht bearbeitbares Feld.');
             }
+            App::logger('VMApplication')->warning('saveRecord ' . __LINE__);
             $value = self::validateValue($editable[$name], $value);
+            App::logger('VMApplication')->warning('saveRecord ' . __LINE__);
             if (($form->$name ?? null) !== $value) {
                 $changes->$name = $form->$name = $value;
             }
@@ -249,6 +251,8 @@ class Applications extends RouteWrapper
             'boolean' => $value === '0' || $value === '1',
             default => false,
         });
+        App::logger('VMApplication')->warning('validateValue ' . __LINE__, ['field' => $field, 'value' => $value]);
+
         if (!$valid) {
             throw new InvalidArgumentException('Ungültiger Wert für: ' . $field['field_label']);
         }
