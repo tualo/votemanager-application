@@ -27,8 +27,7 @@ class Inbox extends \Tualo\Office\Basic\RouteWrapper
                 $db = App::get('session')->getDB();
 
                 $sql = 'select * from mail_config where id=\'default\'';
-                $result = $db->query($sql);
-                $config = $result->fetch_assoc();
+                $config = $db->singleRow($sql);
                 $imapHost = $config['smtphost'];
                 $imapUsername = $config['smtp_username'];
                 $imapPassword = $config['smtp_password'];

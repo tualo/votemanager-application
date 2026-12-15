@@ -27,5 +27,5 @@
     "tualo/mail": ">=1.0",
     "tualo/mail-inbox": ">=1.0"
   },
-  "version": "1.0.36"
+  "version": "1.0.37"
 }
