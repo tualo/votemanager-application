@@ -15,7 +15,7 @@ include vm-application-otp-login
 if (otpJustVerified)
     - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
     - if (empty(formdata))
-        - dstable('vm_application').insert({ 'email': cms.userdata.get('vm_application_email'), 'state': -1, 'form': json_encode({})})
+        - dstable('vm_application').insert( { 'email': cms.userdata.get('vm_application_email'),   'state': -1, 'form': json_encode({}), 'last_updated_by': cms.userdata.get('vm_application_email')})
         - formdata = {}
 
 if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
@@ -34,6 +34,7 @@ if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
         - infos.push(text('vm/application/locked-form/already-submitted'))
 
     else if ((cms.request('action')=='Entwurf') || (cms.request('action')=='Einreichen'))
+        - fields['last_updated_by'] = cms.userdata.get('vm_application_email')
         //- Formulardaten als JSON im Feld vm_application.form speichern
         - var fields = {}
         - fields['wahlgruppe'] = cms.request('wahlgruppe')
@@ -70,7 +71,7 @@ if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
             - newState = -1
         if (cms.request('action')=='Einreichen')
             - newState = 1
-        - dstable('vm_application').update({ 'email': cms.userdata.get('vm_application_email'), 'state': newState, 'form': json_encode(fields) })
+        - dstable('vm_application').update({ 'email': cms.userdata.get('vm_application_email'), 'state': newState, 'form': json_encode(fields) ,'last_updated_by': cms.userdata.get('vm_application_email')})
         - formdata = fields
 
         if (cms.request('action')=='Entwurf')

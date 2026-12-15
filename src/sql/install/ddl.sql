@@ -70,11 +70,16 @@ create table if not exists `vm_application` (
     `state` integer default 0,
     `created_at` timestamp null default current_timestamp(),
     `updated_at` timestamp null default current_timestamp() on update current_timestamp(),
+    `last_updated_by` varchar(255) null,
     constraint `fk_vm_application_state` foreign key (`state`) references `vm_application_states`(`id`) 
     on update cascade on delete restrict,
     `form` json not null,
     primary key (`email`)
 );
+
+alter table vm_application add column if not exists  last_updated_by varchar(255) null;
+update vm_application set  last_updated_by = email where last_updated_by is null;
+
 /* ds-Registrierung: ohne diese Metadaten laufen dstable()-Lese-/Schreibzugriffe
    aus den CMS-Templates ins Leere (entspricht dem Backoffice-"DDL-Refresh") */
 call fill_ds('mail_otp_rate_limit');

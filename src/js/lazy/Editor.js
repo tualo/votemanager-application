@@ -3,7 +3,9 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
     title: 'Bewerbungen',
     columns: [
         { text: 'E-Mail', dataIndex: 'email', flex: 2, sortable: false, renderer: Ext.String.htmlEncode },
-        { text: 'Status', dataIndex: 'state', flex: 1, sortable: false, renderer: Ext.String.htmlEncode }
+        { text: 'Status', dataIndex: 'state', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
+        { text: 'Änderung', dataIndex: 'updated_at', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
+        { text: 'Nutzer', dataIndex: 'last_updated_by', flex: 1, sortable: false, renderer: Ext.String.htmlEncode }
     ],
 
     beforeDestroy: function () {

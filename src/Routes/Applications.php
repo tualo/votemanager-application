@@ -88,7 +88,7 @@ class Applications extends RouteWrapper
         }
         $where = self::AVAILABLE . ' where locate(?, a.email) > 0';
         $total = self::select($db, 'select count(*) ' . $where, [$search])->fetch_row();
-        $data = self::select($db, 'select a.email, s.name as state ' . $where . ' order by a.email limit 50 offset ?', [
+        $data = self::select($db, 'select a.email, s.name as state, a.last_updated_by, a.updated_at ' . $where . ' order by a.email limit 50 offset ?', [
             $search,
             $start,
         ])->fetch_all(MYSQLI_ASSOC);
@@ -264,11 +264,14 @@ class Applications extends RouteWrapper
 
     private static function hasDsComboboxValue(mysqli $db, string $xtype, string $value): bool
     {
-        $dropdown = self::select($db, "select c.table_name, lower(d.idfield) as idfield
+        $dropdown = self::select(
+            $db,
+            "select c.table_name, lower(d.idfield) as idfield
             from view_ds_combobox c
             join ds_dropdownfields d on d.table_name = c.table_name and d.name = c.name
             where binary concat('combobox_', c.table_name, '_', lower(c.name)) = ?",
-            [$xtype])->fetch_assoc();
+            [$xtype]
+        )->fetch_assoc();
         if ($dropdown === null) {
             return false;
         }
