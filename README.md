@@ -113,6 +113,10 @@ Ein erneuter Import überschreibt keine bearbeiteten Texte, auch nicht bei
 aktualisiert werden. Texte aus individuell angepassten Templates vorher sichern
 und bei Bedarf in die passenden Textschlüssel übernehmen.
 
+Den ausklappbaren Hinweis beim Feld „Beschäftigte am Standort Berlin“ unter
+`vm/application/main-form/legal/beschaeftigte` als Markdown pflegen. Das
+Fragezeichen zeigt den Hinweis unter dem Feld an oder blendet ihn wieder aus.
+
 ## 4. Auswahllisten pflegen
 
 Die Auswahlfelder des Formulars lesen ihre Optionen aus folgenden Tabellen; das Paket

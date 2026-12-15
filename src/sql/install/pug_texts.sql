@@ -66,6 +66,7 @@ INSERT INTO `pug_texts` (`path`, `content`) VALUES
 ('vm/application/main-form/unternehmenstaetigkeit','Unternehmenstätigkeit'),
 ('vm/application/main-form/beschaeftigte','Beschäftigte am Standort Berlin'),
 ('vm/application/main-form/beschaeftigte-placeholder','Anzahl auswählen'),
+('vm/application/main-form/beschaeftigte-notice-label','Hinweis zu Beschäftigten am Standort Berlin'),
 ('vm/application/main-form/fototermin','Fototermin gewünscht'),
 ('vm/application/main-form/bezirk','Bezirk'),
 ('vm/application/main-form/bezirk-hint','– In welchem Bezirk ist Ihr Unternehmen ansässig?'),

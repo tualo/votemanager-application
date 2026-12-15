@@ -102,6 +102,52 @@
     margin: 0.5rem 0 0;
 }
 
+.form-field__control-with-notice {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    .form-field__notice-icon {
+        display: grid;
+        flex: 0 0 auto;
+        place-items: center;
+        width: 2rem;
+        height: 2rem;
+        margin: 0;
+        border: 1px solid $vm-primary;
+        border-radius: 50%;
+        cursor: pointer;
+    }
+
+    .form-field__notice-toggle:checked + .form-field__notice-icon {
+        color: #ffffff;
+        background-color: $vm-primary;
+    }
+
+    .form-field__notice-toggle:focus-visible + .form-field__notice-icon {
+        outline: 2px solid $vm-accent;
+        outline-offset: 1px;
+    }
+}
+
+.card .form-field > .notice {
+    display: none;
+    color: $vm-muted;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    margin-top: 0.5rem;
+
+    p {
+        font-size: inherit;
+        line-height: inherit;
+        margin: 0 0 0.5rem;
+    }
+}
+
+.form-field:has(.form-field__notice-toggle:checked) > .notice {
+    display: block;
+}
+
 input[type='text'],
 input[type='email'],
 input[type='tel'],
@@ -380,5 +426,9 @@ input.otp-digit {
 
     select {
         width: 100%;
+    }
+
+    .form-field__control-with-notice select {
+        min-width: 0;
     }
 }

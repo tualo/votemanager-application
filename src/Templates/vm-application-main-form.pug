@@ -48,7 +48,7 @@ form.use-cms-preloader(method='post', action=vmFormAction)
 
     .form-field.form-field--narrow
         label(for='geburtsdatum')= text('vm/application/main-form/geburtsdatum')
-        input#geburtsdatum(type='date', name='geburtsdatum', required=true, value=formdata.geburtsdatum)
+        input#geburtsdatum(type='date', name='geburtsdatum', required=true, value=formdata.geburtsdatum, max="2008-12-31", min="1900-01-01")
 
     .form-field
         label(for='funktion')= text('vm/application/main-form/funktion')
@@ -83,6 +83,7 @@ form.use-cms-preloader(method='post', action=vmFormAction)
         label(for='waehlbarkeit') #{text('vm/application/main-form/waehlbarkeit')}
             span.checkbox-field__text
                 | !{textMarkdown('vm/application/main-form/text_waehlbarkeit')}
+
     hr.form-divider
 
     p.card__intro= text('vm/application/main-form/text_pers_profil')
@@ -94,10 +95,15 @@ form.use-cms-preloader(method='post', action=vmFormAction)
 
     .form-field
         label(for='beschaeftigte')= text('vm/application/main-form/beschaeftigte')
-        select#beschaeftigte(name='beschaeftigte')
-            option(value='')= text('vm/application/main-form/beschaeftigte-placeholder')
-            each anzahl in beschaeftigte_liste
-                option(value=anzahl.id, selected=(formdata.beschaeftigte==anzahl.id)) #{anzahl.name}
+        .form-field__control-with-notice
+            select#beschaeftigte(name='beschaeftigte')
+                option(value='')= text('vm/application/main-form/beschaeftigte-placeholder')
+                each anzahl in beschaeftigte_liste
+                    option(value=anzahl.id, selected=(formdata.beschaeftigte==anzahl.id)) #{anzahl.name}
+            input#beschaeftigte-notice-toggle.sr-only.form-field__notice-toggle(type='checkbox', aria-label=text('vm/application/main-form/beschaeftigte-notice-label'), aria-controls='beschaeftigte-notice')
+            label.form-field__notice-icon(for='beschaeftigte-notice-toggle')
+                span(aria-hidden='true') ?
+        #beschaeftigte-notice.notice !{textMarkdown('vm/application/main-form/legal/beschaeftigte')}
 
     .checkbox-field
         input#fototermin(type='checkbox', name='fototermin', value='1', checked=(formdata.fototermin=='1'))
@@ -150,7 +156,7 @@ form.use-cms-preloader(method='post', action=vmFormAction)
 
     .form-field.form-field--medium
         label(for='telefon')= text('vm/application/main-form/telefon')
-        input#telefon(type='tel', name='telefon', required=true, value=formdata.telefon)
+        input#telefon(type='tel', name='telefon', autocomplete="tel", required=true, value=formdata.telefon, pattern='[0-9+ ]*')
 
     h2= text('vm/application/main-form/privacy-title')
 
