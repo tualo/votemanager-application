@@ -34,6 +34,7 @@ namespace Tualo\Office\Basic {
         {
             return new class {
                 public function warning(mixed ...$args): void {}
+                public function error(mixed ...$args): void {}
             };
         }
 
@@ -93,13 +94,16 @@ namespace {
     $db->query("insert into view_ds_combobox values ('stimmzettel', 'id')");
     $db->query('insert into available_ballots values (7)');
     $db->query('create temporary table vm_application_states (id int primary key, name varchar(100), use_in_form int not null default 0)');
-    $db->query('create temporary table vm_application (email varchar(255) primary key, state int, form json not null)');
+    $db->query('create temporary table vm_application (
+        email varchar(255) primary key, state int, form json not null,
+        last_updated_by varchar(255), updated_at timestamp default current_timestamp() on update current_timestamp()
+    ) engine=InnoDB');
     $db->query('create temporary table vm_application_fields_types (field_type varchar(255) primary key)');
     $db->query('create temporary table vm_application_fields (
         field_name varchar(255) primary key, field_label varchar(255), field_type varchar(255),
         field_section varchar(255), field_required int, field_backend_visible int, field_backend_editable int, sort_order int
     )');
-    $db->query("insert into vm_application_states values (1, 'Eingereicht', 1), (2, 'Angenommen', 0)");
+    $db->query("insert into vm_application_states values (1, 'Eingereicht', 1), (2, 'Angenommen', 0), (3, 'Abgelehnt', 0)");
     $db->query("insert into vm_application_fields_types values
         ('text'), ('boolean'), ('date'), ('combobox_stimmzettel_id'), ('combobox_unregistered_id')");
     $db->query("insert into vm_application_fields values
@@ -112,16 +116,18 @@ namespace {
         ('unregistered', 'Unbekannte Auswahl', 'combobox_unregistered_id', null, 0, 1, 1, 6)");
     $email = 'a@example.invalid';
     $form = '{"name":"Vorher","flag":"1","hidden":"intern","frozen":"fix","other":{"n":18446744073709551615}}';
-    $db->execute_query('insert into vm_application values (?, 1, ?), (?, 2, ?)',
+    $db->execute_query('insert into vm_application (email, state, form) values (?, 1, ?), (?, 2, ?)',
         [$email, $form, 'b@example.invalid', '{}']);
     $call = static fn(string $method, mixed ...$args) => (new ReflectionMethod(Applications::class, $method))->invoke(null, ...$args);
 
     Applications::register();
     expect((Route::$routes['get /votemanager-application/record'] ?? null) === [true, 'votemanager-application.read'], 'Read requires session and scope');
     expect((Route::$routes['post /votemanager-application/record'] ?? null) === [true, 'votemanager-application.write'], 'Write requires session and scope');
+    expect((Route::$routes['post /votemanager-application/decision'] ?? null) === [true, 'votemanager-application.write'], 'Decision requires session and write scope');
     $_GET = ['search' => 'example', 'start' => '0'];
     $list = $call('listRecords', $db);
-    expect($list === ['data' => [['email' => $email, 'state' => 'Eingereicht']], 'total' => 1], 'Only enabled records are listed');
+    expect($list['total'] === 1 && array_column($list['data'], 'email') === [$email]
+        && $list['data'][0]['state'] === 'Eingereicht', 'Only enabled records are listed');
     expect($call('loadRecord', $db, 'b@example.invalid') === null, 'Disabled record cannot be opened');
     $data = $call('editorData', $db, $call('loadRecord', $db, $email));
     expect(array_column($data['fields'], 'field_name') === ['name', 'birthday', 'flag', 'frozen', 'ballot', 'unregistered'], 'Hidden fields excluded, order preserved');
@@ -153,5 +159,39 @@ namespace {
     ]) === [], 'Optional DS value can be cleared');
     $db->query('update vm_application_states set use_in_form = 0 where id = 1');
     expect($save(['name' => 'Gesperrt'])['success'] === false && http_response_code() === 404, 'Revoked record cannot be saved');
+
+    $db->query('update vm_application_states set use_in_form = 1 where id = 1');
+    $db->query("insert into vm_application (email, state, form) values ('reject@example.invalid', 1, '{}')");
+    $sent = [];
+    $notify = static function (string $recipient, string $decision) use (&$sent): void {
+        $sent[] = [$recipient, $decision];
+    };
+    $decide = static fn(string $address, string $version, string $decision, callable $send) => $call('decideRecord', $db, (object) [
+        'email' => $address, 'version' => $version, 'decision' => $decision,
+    ], $send);
+    $current = static fn(string $address) => $db->execute_query('select state, last_updated_by from vm_application where email = ?', [$address])->fetch_assoc();
+    $version = static fn(string $address) => $call('editorData', $db, $call('loadRecord', $db, $address))['version'];
+    expect($decide($email, $data['version'], 'accept', $notify)['success'] === false
+        && http_response_code() === 409 && $sent === [], 'Stale decision never sends mail');
+    try {
+        $decide($email, $version($email), '2', $notify);
+        throw new RuntimeException('Raw status accepted as decision');
+    } catch (InvalidArgumentException) {
+    }
+    $acceptVersion = $version($email);
+    $before = $current($email);
+    expect($decide($email, $acceptVersion, 'accept', static function (): void {
+        throw new RuntimeException('Simulated mail failure');
+    })['success'] === false && http_response_code() === 502
+        && $current($email) === $before, 'Failed delivery rolls back status and audit fields');
+    expect($decide($email, $acceptVersion, 'accept', $notify) === []
+        && $current($email) === ['state' => 2, 'last_updated_by' => 'test-user'], 'Acceptance records status and actor');
+    $db->query('update vm_application_states set use_in_form = 1 where id = 2');
+    expect($decide($email, $version($email), 'reject', $notify)['success'] === false
+        && http_response_code() === 409, 'Exposing an accepted status does not allow a second decision');
+    $rejected = 'reject@example.invalid';
+    expect($decide($rejected, $version($rejected), 'reject', $notify) === []
+        && $current($rejected)['state'] === 3, 'Rejection records status 3');
+    expect($sent === [[$email, 'accept'], [$rejected, 'reject']], 'Only confirmed server-side transitions notify the stored address');
     echo "Application editor checks passed.\n";
 }

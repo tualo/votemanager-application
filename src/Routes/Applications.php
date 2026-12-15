@@ -2,6 +2,7 @@
 
 namespace Tualo\Office\VoteManagerApplication\Routes;
 
+use Exception;
 use InvalidArgumentException;
 use JsonException;
 use mysqli;
@@ -13,6 +14,9 @@ use Tualo\Office\Basic\Route;
 use Tualo\Office\Basic\RouteWrapper;
 use Tualo\Office\Basic\TualoApplication as App;
 use Tualo\Office\DS\DSReadRoute;
+use Tualo\Office\Mail\PugMail;
+use Tualo\Office\PUG\PUG2;
+use Tualo\Office\PugTexts\Pug\Text;
 use Tualo\Office\VoteManagerApplication\Scopes\ApplicationReadScope;
 use Tualo\Office\VoteManagerApplication\Scopes\ApplicationWriteScope;
 
@@ -21,6 +25,9 @@ class Applications extends RouteWrapper
     private const PATH = '/votemanager-application';
     private const AVAILABLE = 'from vm_application a
         join vm_application_states s on s.id = a.state and s.use_in_form = 1';
+    private const SUBMITTED = 1;
+    private const DECISION_STATES = ['accept' => 2, 'reject' => 3];
+    private const DECISION_TEXTS = 'vm/application/backoffice/decision/';
 
     public static function scope(): string
     {
@@ -50,7 +57,11 @@ class Applications extends RouteWrapper
                 if ($record === null) {
                     return self::failure(404, 'Diese Bewerbung ist nicht verfügbar.');
                 }
-                return self::editorData($db, $record);
+                $data = self::editorData($db, $record);
+                if ($data['canWrite'] && (int) $record['state'] === self::SUBMITTED) {
+                    $data['decisionDialogs'] = self::decisionDialogs();
+                }
+                return $data;
             });
         }, ['get'], true, [], self::scope());
 
@@ -59,7 +70,20 @@ class Applications extends RouteWrapper
                 if (!Route::canAccessByScope(self::scope())) {
                     return self::failure(403, 'Keine Berechtigung für Bewerbungen.');
                 }
-                return self::saveRecord(self::db(), self::requestBody());
+                $input = self::requestBody();
+                if (!(($input->changes ?? null) instanceof stdClass)) {
+                    throw new InvalidArgumentException('Änderungen müssen angegeben werden.');
+                }
+                return self::saveRecord(self::db(), $input);
+            });
+        }, ['post'], true, [], ApplicationWriteScope::identifier());
+
+        Route::add(self::PATH . '/decision', static function () {
+            self::respond(static function () {
+                if (!Route::canAccessByScope(self::scope())) {
+                    return self::failure(403, 'Keine Berechtigung für Bewerbungen.');
+                }
+                return self::decideRecord(self::db(), self::requestBody(), self::sendDecisionMail(...));
             });
         }, ['post'], true, [], ApplicationWriteScope::identifier());
     }
@@ -170,10 +194,119 @@ class Applications extends RouteWrapper
         } catch (JsonException $e) {
             throw new InvalidArgumentException('Ungültiges Anfrage-JSON.', previous: $e);
         }
-        if (!$input instanceof stdClass || !(($input->changes ?? null) instanceof stdClass) || !is_string($input->version ?? null)) {
-            throw new InvalidArgumentException('Änderungen und Datenstand müssen angegeben werden.');
+        if (!$input instanceof stdClass || !is_string($input->version ?? null)) {
+            throw new InvalidArgumentException('Der Datenstand muss angegeben werden.');
         }
         return $input;
+    }
+
+    private static function decisionDialogs(): array
+    {
+        $cancel = self::decisionText('cancel');
+        $dialogs = [];
+        foreach (array_keys(self::DECISION_STATES) as $decision) {
+            $dialogs[$decision] = [
+                'title' => self::decisionText($decision . '/title'),
+                'message' => self::decisionText($decision . '/message'),
+                'confirm' => self::decisionText($decision . '/confirm'),
+                'cancel' => $cancel,
+            ];
+        }
+        return $dialogs;
+    }
+
+    private static function decisionText(string $key): string
+    {
+        $path = self::DECISION_TEXTS . $key;
+        $text = Text::get($path);
+        if (trim($text) === '' || $text === "$path not defined") {
+            throw new RuntimeException('Ein Text für die Bewerbungsentscheidung fehlt.');
+        }
+        return $text;
+    }
+
+    private static function decideRecord(mysqli $db, stdClass $input, callable $sendMail): array
+    {
+        $decision = $input->decision ?? null;
+        if (!is_string($decision) || !isset(self::DECISION_STATES[$decision])) {
+            throw new InvalidArgumentException('Ungültige Bewerbungsentscheidung.');
+        }
+
+        $record = self::loadRecord($db, self::email($input->email ?? null));
+        if ($record === null) {
+            return self::failure(404, 'Diese Bewerbung ist nicht verfügbar.');
+        }
+        if ((int) $record['state'] !== self::SUBMITTED
+            || !hash_equals(self::editorData($db, $record)['version'], $input->version)) {
+            return self::conflict();
+        }
+        if (!filter_var($record['email'], FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('Die Bewerbung hat keine gültige E-Mail-Adresse.');
+        }
+
+        if (!$db->begin_transaction()) {
+            throw new RuntimeException('Bewerbungsentscheidung konnte nicht gestartet werden.');
+        }
+        $committed = false;
+        try {
+            if ($db->execute_query(
+                'update vm_application a
+                    join vm_application_states s on s.id = a.state and s.use_in_form = 1
+                    set a.state = ?, a.last_updated_by = getSessionUser()
+                    where a.email = ? and a.state = ? and cast(a.form as binary) = cast(? as binary)',
+                [self::DECISION_STATES[$decision], $record['email'], self::SUBMITTED, $record['form']]
+            ) !== true) {
+                throw new RuntimeException('Bewerbungsstatus konnte nicht gesetzt werden.');
+            }
+            if ($db->affected_rows !== 1) {
+                return self::conflict();
+            }
+
+            // Keep the row locked until the mail outcome is known so competing decisions cannot send twice.
+            try {
+                $sendMail($record['email'], $decision);
+            } catch (Exception $e) {
+                App::logger('VoteManagerApplication')->error('E-Mail zur Bewerbungsentscheidung fehlgeschlagen.', [
+                    'errorType' => $e::class,
+                    'code' => $e->getCode(),
+                    'line' => $e->getLine(),
+                ]);
+                return self::failure(502, 'Die E-Mail konnte nicht versendet werden. Der Bewerbungsstatus wurde nicht geändert.');
+            }
+            if (!$db->commit()) {
+                throw new RuntimeException('Bewerbungsentscheidung konnte nicht gespeichert werden.');
+            }
+            $committed = true;
+            return [];
+        } finally {
+            if (!$committed && !$db->rollback()) {
+                throw new RuntimeException('Bewerbungsentscheidung konnte nicht zurückgerollt werden.');
+            }
+        }
+    }
+
+    private static function sendDecisionMail(string $email, string $decision): void
+    {
+        $db = App::get('session')->getDB();
+        $from = App::configuration('mail', 'force_mail_from', null)
+            ?? $db->singleValue("select smtp_user v from mail_config where id = 'default'", [], 'v');
+        if (!filter_var($from, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('Keine gültige Absenderadresse konfiguriert.');
+        }
+        $html = (new PUG2($db))->render('vm-application-decision-mail', [
+            'greeting' => self::decisionText('mail/greeting'),
+            'message' => self::decisionText('mail/' . $decision . '/message'),
+            'closing' => self::decisionText('mail/closing'),
+        ]);
+        if (trim($html) === '') {
+            throw new RuntimeException('Die E-Mail-Vorlage ist leer.');
+        }
+        PugMail::send([
+            'mailfrom' => $from,
+            'mailto' => $email,
+            'mailsubject' => self::decisionText('mail/' . $decision . '/subject'),
+            'mailbody' => $html,
+        ]);
     }
 
     private static function saveRecord(mysqli $db, stdClass $input): array

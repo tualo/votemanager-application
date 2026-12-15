@@ -1,6 +1,19 @@
 delimiter ;
 
 INSERT INTO `pug_texts` (`path`, `content`) VALUES
+('vm/application/backoffice/decision/accept/title','Bewerbung annehmen'),
+('vm/application/backoffice/decision/accept/message','Möchten Sie diese Bewerbung annehmen? Dabei wird eine E-Mail an die bewerbende Person versendet. Ungespeicherte Änderungen werden nicht übernommen.'),
+('vm/application/backoffice/decision/accept/confirm','Annehmen'),
+('vm/application/backoffice/decision/reject/title','Bewerbung ablehnen'),
+('vm/application/backoffice/decision/reject/message','Möchten Sie diese Bewerbung ablehnen? Dabei wird eine E-Mail an die bewerbende Person versendet. Ungespeicherte Änderungen werden nicht übernommen.'),
+('vm/application/backoffice/decision/reject/confirm','Ablehnen'),
+('vm/application/backoffice/decision/cancel','Abbrechen'),
+('vm/application/backoffice/decision/mail/greeting','Guten Tag,'),
+('vm/application/backoffice/decision/mail/accept/subject','Ihre Bewerbung wurde angenommen'),
+('vm/application/backoffice/decision/mail/accept/message','Vielen Dank für Ihre Bewerbung. Wir haben Ihre Bewerbung angenommen.'),
+('vm/application/backoffice/decision/mail/reject/subject','Ihre Bewerbung wurde abgelehnt'),
+('vm/application/backoffice/decision/mail/reject/message','Vielen Dank für Ihre Bewerbung. Leider wurde Ihre Bewerbung abgelehnt.'),
+('vm/application/backoffice/decision/mail/closing','Mit freundlichen Grüßen'),
 ('vm/application/page/title','Kandidatenportal | Wahl 2027'),
 ('vm/application/page/eyebrow','Kandidatur zur Wahl 2027'),
 ('vm/application/page/election-name','Wahl 2027'),

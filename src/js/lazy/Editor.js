@@ -183,37 +183,30 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
             bodyPadding: 12,
             items: items.length ? items : [{ xtype: 'component', html: 'Es sind keine sichtbaren Felder konfiguriert.' }]
         });
-        const window = Ext.create('Ext.window.Window', {
-            title: 'Bewerbung: ' + Ext.String.htmlEncode(email),
-            modal: true,
-            ...editorSize(),
-            layout: 'fit',
-            items: [form],
-            listeners: { destroy: function () { view.editorWindow = null; } },
-            buttons: [{
-                text: 'Speichern',
-                hidden: !data.canWrite || !data.fields.some(field => field.editable),
-                handler: async function (button) {
-                    if (!form.isValid()) {
+        let submitting = false;
+        const decide = function (decision) {
+            if (submitting) {
+                return;
+            }
+            const dialog = data.decisionDialogs[decision];
+            const encode = Ext.String.htmlEncode;
+            Ext.Msg.show({
+                title: encode(dialog.title),
+                message: encode(dialog.message),
+                buttons: Ext.Msg.YESNO,
+                buttonText: { yes: encode(dialog.confirm), no: encode(dialog.cancel) },
+                icon: Ext.Msg.QUESTION,
+                fn: async function (answer) {
+                    if (answer !== 'yes' || window.destroyed || submitting) {
                         return;
                     }
-                    const changes = Object.create(null);
-                    form.getForm().getFields().each(function (input) {
-                        if (!input.readOnly && input.isDirty()) {
-                            changes[input.getName()] = String(input.getValue() ?? '');
-                        }
-                    });
-                    if (!Object.keys(changes).length) {
-                        window.close();
-                        return;
-                    }
-                    window.setLoading('Speichern …');
-                    button.setDisabled(true);
+                    submitting = true;
+                    window.setLoading(encode(dialog.title));
                     try {
-                        await view.request('record', {
+                        await view.request('decision', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ email: email, version: data.version, changes: changes })
+                            body: JSON.stringify({ email: email, version: data.version, decision: decision })
                         });
                         if (!window.destroyed) {
                             window.close();
@@ -224,16 +217,78 @@ Ext.define('Tualo.VoteManagerApplication.lazy.Editor', {
                     } catch (error) {
                         view.showError(error);
                     } finally {
+                        submitting = false;
                         if (!window.destroyed) {
                             window.setLoading(false);
-                            button.setDisabled(false);
                         }
                     }
                 }
-            }, {
-                text: 'Schließen',
-                handler: function () { window.close(); }
-            }]
+            });
+        };
+        const window = Ext.create('Ext.window.Window', {
+            title: 'Bewerbung: ' + Ext.String.htmlEncode(email),
+            modal: true,
+            ...editorSize(),
+            layout: 'fit',
+            items: [form],
+            listeners: { destroy: function () { view.editorWindow = null; } },
+            buttons: [
+                {
+                    text: 'Ablehnen',
+                    hidden: !data.decisionDialogs,
+                    handler: function () { decide('reject'); }
+                },
+                {
+                    text: 'Annehmen',
+                    hidden: !data.decisionDialogs,
+                    handler: function () { decide('accept'); }
+                },
+                {
+                    text: 'Speichern',
+                    hidden: !data.canWrite || !data.fields.some(field => field.editable),
+                    handler: async function (button) {
+                        if (submitting || !form.isValid()) {
+                            return;
+                        }
+                        const changes = Object.create(null);
+                        form.getForm().getFields().each(function (input) {
+                            if (!input.readOnly && input.isDirty()) {
+                                changes[input.getName()] = String(input.getValue() ?? '');
+                            }
+                        });
+                        if (!Object.keys(changes).length) {
+                            window.close();
+                            return;
+                        }
+                        submitting = true;
+                        window.setLoading('Speichern …');
+                        button.setDisabled(true);
+                        try {
+                            await view.request('record', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ email: email, version: data.version, changes: changes })
+                            });
+                            if (!window.destroyed) {
+                                window.close();
+                            }
+                            if (!view.destroyed) {
+                                view.store.reload();
+                            }
+                        } catch (error) {
+                            view.showError(error);
+                        } finally {
+                            submitting = false;
+                            if (!window.destroyed) {
+                                window.setLoading(false);
+                                button.setDisabled(false);
+                            }
+                        }
+                    }
+                }, {
+                    text: 'Schließen',
+                    handler: function () { window.close(); }
+                }]
         });
         window.mon(Ext.GlobalEvents, 'resize', function () {
             window.setSize(editorSize());

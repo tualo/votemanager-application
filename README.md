@@ -175,12 +175,25 @@ Sachbearbeitung.
    nicht separat erteilt werden.
 
 Die Ansicht zeigt nur freigegebene Bewerbungen und sichtbare Felder. Schreibgeschützte
-Felder, nicht konfigurierte JSON-Schlüssel, Login-Adresse und Status werden nicht
-verändert. Wenn sich der sichtbare Datenstand oder die Feldkonfiguration seit dem
+Felder, nicht konfigurierte JSON-Schlüssel, Login-Adresse und Status werden beim
+normalen Speichern nicht verändert. Wenn sich der sichtbare Datenstand oder die Feldkonfiguration seit dem
 Öffnen geändert hat, muss die Bewerbung vor dem Speichern neu geöffnet werden.
 Bei DS-Comboboxen (z. B. `combobox_stimmzettel_id`) akzeptiert der Editor nur
 IDs, die über den konfigurierten DS-Store lesbar sind. Optionale Felder dürfen
 wie bisher leer bleiben.
+
+Mit Lese- und Schreibrecht können freigegebene Bewerbungen im Status
+**Eingereicht** (`1`) angenommen (`2`) oder abgelehnt (`3`) werden.
+Erst nach der Bestätigung setzt `POST /votemanager-application/decision` den
+Status und verschickt die E-Mail an die Login-Adresse. Ungespeicherte Änderungen
+im Editor werden dabei nicht übernommen. Meldet der Mailversand einen Fehler,
+wird der Statuswechsel zurückgerollt.
+
+Für bestehende Mandanten `./tm install-pug-votemanager-application --client=<MANDANT>`
+ausführen. Die Dialog- und Mailtexte liegen unter `vm/application/backoffice/decision/`
+in `#pugtexts`, die Mailvorlage heißt `vm-application-decision-mail`. Der Versand
+nutzt die bestehende Mailkonfiguration; als Absender dient `mail.force_mail_from`
+oder der SMTP-Benutzer der Konfiguration `default`, sofern er eine E-Mail-Adresse ist.
 
 ### Öffentliches Kandidatenportal
 
