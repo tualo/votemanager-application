@@ -125,9 +125,23 @@ namespace {
     expect((Route::$routes['post /votemanager-application/record'] ?? null) === [true, 'votemanager-application.write'], 'Write requires session and scope');
     expect((Route::$routes['post /votemanager-application/decision'] ?? null) === [true, 'votemanager-application.write'], 'Decision requires session and write scope');
     $_GET = ['search' => 'example', 'start' => '0'];
-    $list = $call('listRecords', $db);
+    $db->query('create temporary table ds_access (table_name varchar(100), role varchar(100), `read` boolean)');
+    $db->query('create temporary table view_session_groups (`group` varchar(100))');
+    $db->query("insert into ds_access values ('mail_inbox', 'inbox-reader', 1)");
+    expect(!$call('canReadInbox', $db), 'Inbox indicator requires DS read access');
+    $list = $call('listRecords', $db, false);
     expect($list['total'] === 1 && array_column($list['data'], 'email') === [$email]
         && $list['data'][0]['state'] === 'Eingereicht', 'Only enabled records are listed');
+    expect($list['data'][0]['has_inbox_mail'] === 0, 'Without permission the list does not query the inbox');
+    $db->query("insert into view_session_groups values ('inbox-reader')");
+    expect($call('canReadInbox', $db), 'Inbox readers may see matching messages');
+    $db->query('create temporary table mail_inbox (from_address varchar(255) character set utf8mb4 collate utf8mb4_unicode_ci, index (from_address))');
+    $db->query("insert into mail_inbox values ('aa@example.invalid'), ('prefix-a@example.invalid')");
+    expect($call('listRecords', $db, true)['data'][0]['has_inbox_mail'] === 0, 'Partial sender addresses do not match');
+    $db->query("insert into mail_inbox values ('A@example.invalid'), ('a@example.invalid')");
+    $matched = $call('listRecords', $db, true);
+    expect($matched['total'] === 1 && count($matched['data']) === 1
+        && $matched['data'][0]['has_inbox_mail'] === 1, 'Matching messages show one indicator without duplicating a record');
     expect($call('loadRecord', $db, 'b@example.invalid') === null, 'Disabled record cannot be opened');
     $data = $call('editorData', $db, $call('loadRecord', $db, $email));
     expect(array_column($data['fields'], 'field_name') === ['name', 'birthday', 'flag', 'frozen', 'ballot', 'unregistered'], 'Hidden fields excluded, order preserved');

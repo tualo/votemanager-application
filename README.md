@@ -182,6 +182,11 @@ Bei DS-Comboboxen (z. B. `combobox_stimmzettel_id`) akzeptiert der Editor nur
 IDs, die über den konfigurierten DS-Store lesbar sind. Optionale Felder dürfen
 wie bisher leer bleiben.
 
+Mit Leserecht auf `mail_inbox` erscheint in der Übersicht bei passenden
+Absenderadressen die Schaltfläche **Nachrichten**. Sie öffnet die DS-Liste
+des Posteingangs mit einem exakten Filter auf die E-Mail-Adresse. Voraussetzung
+sind das installierte Mail-Inbox-Dataset und ein neu kompiliertes Backoffice.
+
 Mit Lese- und Schreibrecht können freigegebene Bewerbungen im Status
 **Eingereicht** (`1`) angenommen (`2`) oder abgelehnt (`3`) werden.
 Erst nach der Bestätigung setzt `POST /votemanager-application/decision` den

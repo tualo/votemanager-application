@@ -71,7 +71,10 @@ class Applications extends RouteWrapper
         }, ['get'], true, [], static::scope());
 
         Route::add(static::PATH . '/records', static function () {
-            self::respond(static fn() => self::listRecords(self::db()));
+            self::respond(static function () {
+                $db = self::db();
+                return self::listRecords($db, self::canReadInbox($db));
+            });
         }, ['get'], true, [], static::scope());
 
         Route::add(static::PATH . '/record', static function () {
@@ -120,7 +123,14 @@ class Applications extends RouteWrapper
         return $result;
     }
 
-    private static function listRecords(mysqli $db): array
+    private static function canReadInbox(mysqli $db): bool
+    {
+        return self::select($db, "select 1 from ds_access d
+            join view_session_groups g on g.`group` = d.role
+            where d.table_name = 'mail_inbox' and d.`read` = 1 limit 1")->fetch_row() !== null;
+    }
+
+    private static function listRecords(mysqli $db, bool $canReadInbox): array
     {
         $search = $_GET['search'] ?? '';
         $start = filter_var($_GET['start'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
@@ -129,7 +139,12 @@ class Applications extends RouteWrapper
         }
         $where = 'from vm_application a ' . self::releasedJoin() . ' where locate(?, a.email) > 0';
         $total = self::select($db, 'select count(*) ' . $where, [$search])->fetch_row();
-        $data = self::select($db, 'select a.email, s.name as state, a.last_updated_by, a.updated_at ' . $where . ' order by a.email limit 50 offset ?', [
+        $inboxMatch = $canReadInbox
+            ? 'exists (select 1 from mail_inbox m
+                where m.from_address = convert(a.email using utf8mb4) collate utf8mb4_unicode_ci)'
+            : '0';
+        $data = self::select($db, 'select a.email, s.name as state, a.last_updated_by, a.updated_at, '
+            . $inboxMatch . ' as has_inbox_mail ' . $where . ' order by a.email limit 50 offset ?', [
             $search,
             $start,
         ])->fetch_all(MYSQLI_ASSOC);

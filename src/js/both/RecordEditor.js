@@ -5,6 +5,29 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
     editorTitle: 'Bewerbung',
     columns: [
         { text: 'E-Mail', dataIndex: 'email', flex: 2, sortable: false, renderer: Ext.String.htmlEncode },
+        {
+            xtype: 'widgetcolumn',
+            text: 'Posteingang',
+            width: 120,
+            sortable: false,
+            stopSelection: true,
+            onWidgetAttach: function (column, widget, record) {
+                widget.setVisible(record.get('has_inbox_mail'));
+            },
+            widget: {
+                xtype: 'button',
+                text: 'Nachrichten',
+                handler: function (button) {
+                    const record = button.getWidgetRecord();
+                    if (record?.get('has_inbox_mail')) {
+                        // ExtJS route tokens do not accept literal dots or other URI-safe punctuation.
+                        const sender = encodeURIComponent(record.get('email'))
+                            .replace(/[.!'()*~]/g, character => '%' + character.charCodeAt(0).toString(16).toUpperCase());
+                        Ext.getApplication().redirectTo('ds/mail_inbox/from_address/' + sender + '/list');
+                    }
+                }
+            }
+        },
         { text: 'Status', dataIndex: 'state', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
         { text: 'Änderung', dataIndex: 'updated_at', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
         { text: 'Nutzer', dataIndex: 'last_updated_by', flex: 1, sortable: false, renderer: Ext.String.htmlEncode }
@@ -19,7 +42,7 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
         const view = this;
         view.store = Ext.create('Ext.data.Store', {
             autoDestroy: true,
-            fields: ['email', 'state'],
+            fields: ['email', 'state', { name: 'has_inbox_mail', type: 'boolean' }],
             pageSize: 50,
             proxy: {
                 type: 'ajax',
@@ -63,8 +86,10 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
         view.on('selectionchange', function (model, records) {
             view.down('#openApplication').setDisabled(records.length !== 1);
         });
-        view.on('itemdblclick', function (grid, record) {
-            view.openEditor(record.get('email'));
+        view.on('itemdblclick', function (grid, record, item, index, event) {
+            if (!event.getTarget('.' + Ext.baseCSSPrefix + 'btn', item)) {
+                view.openEditor(record.get('email'));
+            }
         });
     },
 
