@@ -32,7 +32,9 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
             },
             widget: {
                 xtype: 'glyphtool',
-                glyph: 'xf0e0@FontAwesome', // envelope icon
+                glyphPrefix: 'fa fa-',
+                glyph: 'envelope',
+                // glyph: 'xf0e0@FontAwesome', // envelope icon
                 tooltip: 'Nachrichten',
                 handler: function (button) {
                     const record = button.getWidgetRecord();
