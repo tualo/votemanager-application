@@ -7,7 +7,19 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
         { text: 'E-Mail', dataIndex: 'email', flex: 2, sortable: false, renderer: Ext.String.htmlEncode },
 
         { text: 'Status', dataIndex: 'state', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
-        { text: 'Änderung', dataIndex: 'updated_at', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
+        {
+            text: 'Änderung',
+            dataIndex: 'updated_at',
+            flex: 1,
+            sortable: false,
+            renderer: function (value, metadata, record) {
+                const text = Ext.String.htmlEncode(value);
+                const email = record.get('email');
+                return value && email && record.get('last_updated_by') === email
+                    ? '<strong>' + text + '</strong>'
+                    : text;
+            }
+        },
         { text: 'Nutzer', dataIndex: 'last_updated_by', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
         {
             xtype: 'widgetcolumn',
