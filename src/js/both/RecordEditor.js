@@ -36,8 +36,8 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
                 glyph: 'envelope',
                 // glyph: 'xf0e0@FontAwesome', // envelope icon
                 tooltip: 'Nachrichten',
-                handler: function (button) {
-                    const record = button.getWidgetRecord();
+                handler: function (event, target, owner, tool) {
+                    const record = tool.getWidgetRecord();
                     if (record?.get('has_inbox_mail')) {
                         // ExtJS route tokens do not accept literal dots or other URI-safe punctuation.
                         const sender = encodeURIComponent(record.get('email'))
