@@ -5,32 +5,34 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
     editorTitle: 'Bewerbung',
     columns: [
         { text: 'E-Mail', dataIndex: 'email', flex: 2, sortable: false, renderer: Ext.String.htmlEncode },
+
+        { text: 'Status', dataIndex: 'state', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
+        { text: 'Änderung', dataIndex: 'updated_at', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
+        { text: 'Nutzer', dataIndex: 'last_updated_by', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
         {
             xtype: 'widgetcolumn',
             text: 'Posteingang',
-            width: 120,
+            width: 80,
             sortable: false,
             stopSelection: true,
             onWidgetAttach: function (column, widget, record) {
                 widget.setVisible(record.get('has_inbox_mail'));
             },
             widget: {
-                xtype: 'button',
-                text: 'Nachrichten',
+                xtype: 'glyph',
+                glyph: 'xf0e0@FontAwesome', // envelope icon
+                tooltip: 'Nachrichten',
                 handler: function (button) {
                     const record = button.getWidgetRecord();
                     if (record?.get('has_inbox_mail')) {
                         // ExtJS route tokens do not accept literal dots or other URI-safe punctuation.
                         const sender = encodeURIComponent(record.get('email'))
                             .replace(/[.!'()*~]/g, character => '%' + character.charCodeAt(0).toString(16).toUpperCase());
-                        Ext.getApplication().redirectTo('ds/mail_inbox/from_address/' + sender + '/list');
+                        Ext.getApplication().redirectTo('ds/mail_inbox/from_address/' + sender + '');
                     }
                 }
             }
-        },
-        { text: 'Status', dataIndex: 'state', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
-        { text: 'Änderung', dataIndex: 'updated_at', flex: 1, sortable: false, renderer: Ext.String.htmlEncode },
-        { text: 'Nutzer', dataIndex: 'last_updated_by', flex: 1, sortable: false, renderer: Ext.String.htmlEncode }
+        }
     ],
 
     beforeDestroy: function () {
