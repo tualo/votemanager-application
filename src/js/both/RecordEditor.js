@@ -31,7 +31,7 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
                 widget.setVisible(record.get('has_inbox_mail'));
             },
             widget: {
-                xtype: 'glyph',
+                xtype: 'glyphtool',
                 glyph: 'xf0e0@FontAwesome', // envelope icon
                 tooltip: 'Nachrichten',
                 handler: function (button) {
