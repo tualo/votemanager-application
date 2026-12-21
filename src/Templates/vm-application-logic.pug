@@ -12,30 +12,38 @@
 include vm-application-otp-login
 
 //- Direkt nach erfolgreichem Login: Bewerbungsdatensatz sicherstellen
-if (otpJustVerified)
-    - var existingApplication = dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingle()
-    - if (empty(existingApplication))
-        - dstable('vm_application').insert( { 'email': cms.userdata.get('vm_application_email'),   'state': -1, 'form': json_encode({}), 'last_updated_by': cms.userdata.get('vm_application_email')})
-        - formdata = {}
-
 if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
-    //- Bearbeitungssperre: Status 1 = Eingereicht -> keine Änderungen zulassen,
-    //- bis die Kammer die Kandidatur angenommen hat (Status 2).
-    - var vmRecordState = dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('state')
+    - var vmApplicationEmail = cms.userdata.get('vm_application_email')
+    - var vmRecordState = dstable('vm_application').f('email','eq',vmApplicationEmail).getSingleValue('state')
+    if (otpJustVerified && (vmRecordState === false))
+        - dstable('vm_application').insert({ 'email': vmApplicationEmail, 'state': -1, 'form': '{}', 'last_updated_by': vmApplicationEmail }, { 'update': false })
+        - vmRecordState = dstable('vm_application').f('email','eq',vmApplicationEmail).getSingleValue('state')
 
-    if ((vmRecordState == 2) && (redirectToProfile) && (!empty(redirectToProfileUrl)))
-        - cms.relocate(redirectToProfileUrl)
-
-    - formLocked = ((vmRecordState === false) || ((vmRecordState != -1) && (vmRecordState != 0)))
-    if (formLocked)
+    if (vmRecordState === false)
+        - warnings.push(text('vm/application/login/error/missing-application'))
+        - cms.userdata.set('vm_application_state','wait_for_mail_address')
+    else if (vmRecordState > 2)
+        - warnings.push(text('vm/application/login/error/state'+vmRecordState))
+        - cms.userdata.set('vm_application_state','wait_for_mail_address')
+    else if (vmRecordState == 2)
+        - formLocked = true
+        if (redirectToProfile)
+            - var vmProfilePath = text('vm/application/login/redirect/candidates', 'url')
+            if ((vmProfilePath == '#') || empty(vmProfilePath))
+                - vmProfilePath = redirectToProfileUrl
+            //- if (preg_match('~^/(?!/)~', vmProfilePath))
+            - relocate.to(vmProfilePath)
+            //- else
+                - warnings.push(text('vm/application/login/error/profile-redirect'))
+        - infos.push(text('vm/application/locked-form/accepted'))
+    else if (vmRecordState == 1)
+        - formLocked = true
         - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
         - if (empty(formdata))
             - formdata = {}
-        if (vmRecordState == 1)
-            - infos.push(text('vm/application/locked-form/already-submitted'))
+        - infos.push('Ihre Kandidatur wurde eingereicht. Das Bearbeiten ist erst wieder nach der Annahme durch die Kammer möglich.')
 
     else if ((cms.request('action')=='Entwurf') || (cms.request('action')=='Einreichen'))
-        - fields['last_updated_by'] = cms.userdata.get('vm_application_email')
         //- Formulardaten als JSON im Feld vm_application.form speichern
         - var fields = {}
         - fields['wahlgruppe'] = cms.request('wahlgruppe')
@@ -64,6 +72,8 @@ if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
         - fields['statement'] = cms.request('statement')
         - fields['telefon'] = cms.request('telefon')
         - fields['datenschutz_kenntnis'] = cms.request('datenschutz_kenntnis')
+        - fields['netiquette'] = cms.request('netiquette')
+
         - fields['einwilligung_veroeffentlichung'] = cms.request('einwilligung_veroeffentlichung')
 
         //- Status: -1 = Entwurf, 1 = Eingereicht, siehe vm_application_states
@@ -72,15 +82,16 @@ if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
             - newState = -1
         if (cms.request('action')=='Einreichen')
             - newState = 1
-        - dstable('vm_application').update({ 'email': cms.userdata.get('vm_application_email'), 'state': newState, 'form': json_encode(fields) ,'last_updated_by': cms.userdata.get('vm_application_email')})
+        - dstable('vm_application').update({ 'email': cms.userdata.get('vm_application_email'), 'state': newState, 'form': json_encode(fields) })
         - formdata = fields
 
         if (cms.request('action')=='Entwurf')
-            - infos.push(text('vm/application/main-form/draft-saved'))
+            - infos.push('Ihre Angaben wurden als Entwurf gespeichert.')
         else
             //- Nach dem Einreichen ist der Datensatz sofort gesperrt
             - formLocked = true
-            - infos.push(text('vm/application/locked-form/submitted'))
+            - infos.push('Ihre Kandidatur wurde übermittelt. Das Bearbeiten ist erst wieder nach der Annahme durch die Kammer möglich.')
+            - cms.userdata.set('vm_application_state','wait_for_mail_address')
     else
         - formdata = json_decode(dstable('vm_application').f('email','eq',cms.userdata.get('vm_application_email')).getSingleValue('form'), true)
         - if (empty(formdata))

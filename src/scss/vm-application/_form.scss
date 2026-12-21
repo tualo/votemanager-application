@@ -95,6 +95,47 @@
     }
 }
 
+.form-field--radio {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+
+    legend {
+        padding: 0;
+        margin: 0 0 0.5rem;
+        font-weight: 700;
+    }
+
+    .form-field__radio-options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.5rem;
+    }
+
+    label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0;
+        font-weight: 400;
+        cursor: pointer;
+    }
+
+    input[type='radio'] {
+        flex: 0 0 auto;
+        width: 1.75rem;
+        height: 1.75rem;
+        margin: 0;
+        accent-color: $vm-primary;
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: 2px solid $vm-accent;
+            outline-offset: 1px;
+        }
+    }
+}
+
 .form-field__hint {
     color: $vm-muted;
     font-size: 0.9rem;
@@ -119,18 +160,18 @@
         cursor: pointer;
     }
 
-    .form-field__notice-toggle:checked + .form-field__notice-icon {
+    .form-field__notice-toggle:checked+.form-field__notice-icon {
         color: #ffffff;
         background-color: $vm-primary;
     }
 
-    .form-field__notice-toggle:focus-visible + .form-field__notice-icon {
+    .form-field__notice-toggle:focus-visible+.form-field__notice-icon {
         outline: 2px solid $vm-accent;
         outline-offset: 1px;
     }
 }
 
-.card .form-field > .notice {
+.card .form-field>.notice {
     display: none;
     color: $vm-muted;
     font-size: 0.9rem;
@@ -144,7 +185,7 @@
     }
 }
 
-.form-field:has(.form-field__notice-toggle:checked) > .notice {
+.form-field:has(.form-field__notice-toggle:checked)>.notice {
     display: block;
 }
 

@@ -3,7 +3,8 @@
 Meta-Paket für das tualo-CMS: stellt die Pug-Templates und SCSS-Dateien für eine
 **Kandidaten-Bewerbungsplattform** (Kandidatenportal) bereit. Kandidatinnen und
 Kandidaten melden sich mit ihrer E-Mail-Adresse an, erhalten einen Bestätigungscode
-(OTP) per Mail und können anschließend ihre Kandidatur als Entwurf speichern oder
+(OTP) per Mail. Nach der ersten erfolgreichen Bestätigung wird ein Entwurf
+angelegt, sofern noch keine Bewerbung existiert. Kandidaten können ihre Kandidatur als Entwurf speichern oder
 einreichen.
 
 Entwicklungs-/Entscheidungsdokumentation: siehe [dev-docs/](dev-docs/),
@@ -86,6 +87,8 @@ URLs, Farben und andere technische Werte werden weiterhin im Template gepflegt.
 | `vmBadgeLine1`, `vmBadgeLine2` | Kampagnen-Schriftzug rechts im Kopfbereich (leer = ausgeblendet) |
 | `vmFooterCompany`, `vmFooterLinks` | Fußzeile (Firma + Linkliste) |
 | `vmFormAction` | Pfad der CMS-Seite (Formular-Ziel) |
+| `redirectToProfile` | Leitet angemeldete Personen mit angenommener Kandidatur (Status 2) zum Kandidatenprofil weiter |
+| `redirectToProfileUrl` | Ersatzpfad, wenn `vm/application/login/redirect/candidates` fehlt oder leer ist |
 | `vmDraftLabel`, `vmSubmitLabel` | Beschriftung der beiden Formular-Buttons |
 | `vmMailFrom`, `vmMailOtpSubject` | Absender und Betreff der Bestätigungscode-Mail |
 
@@ -98,6 +101,8 @@ URLs, Farben und andere technische Werte werden weiterhin im Template gepflegt.
 Standardtexte für das öffentliche Portal, die Bestätigungscode-Mail und das
 Impressum können unter `#pugtexts` bearbeitet werden. Die Schlüssel folgen
 `vm/application/<step>/<textname>`, z. B. `vm/application/main-form/vorname`.
+`vm/application/login/redirect/candidates` enthält als Ausnahme einen lokalen
+Pfad (standardmäßig `/profil`).
 Platzhalter wie `%wahl%`, `%name%` und `%zahl%` werden bei der Ausgabe ersetzt.
 Auswahllisten und Formulareingaben kommen weiterhin aus den Fachtabellen.
 

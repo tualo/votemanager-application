@@ -105,9 +105,23 @@ form.use-cms-preloader(method='post', action=vmFormAction)
                 span(aria-hidden='true') ?
         #beschaeftigte-notice.notice !{textMarkdown('vm/application/main-form/legal/beschaeftigte')}
 
-    .checkbox-field
-        input#fototermin(type='checkbox', name='fototermin', value='1', checked=(formdata.fototermin=='1'))
-        label(for='fototermin')= text('vm/application/main-form/fototermin')
+    //-
+        .checkbox-field
+            input#fototermin(type='checkbox', name='fototermin', value='1', checked=(formdata.fototermin=='1'))
+            label(for='fototermin')= text('vm/application/main-form/fototermin')
+    fieldset.form-field.form-field--radio
+        legend= text('vm/application/main-form/fototermin')
+        .form-field__radio-options
+            label(for='fototermin_no')
+                input#fototermin_no(type='radio', name='fototermin', value='0', required=true, checked=(formdata.fototermin=='0'))
+                span= text('vm/application/main-form/fototermin_no')
+            label(for='fototermin_yes')
+                input#fototermin_yes(type='radio', name='fototermin', value='1', required=true, checked=(formdata.fototermin=='1'))
+                span= text('vm/application/main-form/fototermin_yes')
+            input#fototermin-notice-toggle.sr-only.form-field__notice-toggle(type='checkbox', aria-label=text('vm/application/main-form/fototermin-notice-label'), aria-controls='fototermin-notice')
+            label.form-field__notice-icon(for='fototermin-notice-toggle')
+                span(aria-hidden='true') ?
+        #fototermin-notice.notice !{textMarkdown('vm/application/main-form/legal/fototermin')}
 
     .form-field
         label(for='bezirk') #{text('vm/application/main-form/bezirk') + ' '}
@@ -157,6 +171,11 @@ form.use-cms-preloader(method='post', action=vmFormAction)
     .form-field.form-field--medium
         label(for='telefon')= text('vm/application/main-form/telefon')
         input#telefon(type='tel', name='telefon', autocomplete="tel", required=true, value=formdata.telefon, pattern='[0-9+ ]*')
+
+    .checkbox-field
+        input#netiquette(type='checkbox', name='netiquette', value='1', required, checked=(formdata.netiquette=='1'))
+        label(for='netiquette') #{text('vm/application/main-form/netiquette-label')}
+            span.checkbox-field__text= text('vm/application/main-form/netiquette-text')
 
     h2= text('vm/application/main-form/privacy-title')
 
