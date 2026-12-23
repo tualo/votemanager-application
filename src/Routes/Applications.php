@@ -45,7 +45,7 @@ class Applications extends RouteWrapper
     {
         self::registerEditorRoutes(dirname(__DIR__) . '/js/lazy/Editor.js');
         self::registerWriteRoute('/decision', static fn(mysqli $db, stdClass $input) =>
-            self::decideRecord($db, $input, self::sendDecisionMail(...)));
+        self::decideRecord($db, $input, self::sendDecisionMail(...)));
     }
 
     protected static function writeScope(): string
@@ -190,9 +190,12 @@ class Applications extends RouteWrapper
             ? 'exists (select 1 from mail_inbox m
                 where m.from_address = convert(a.email using utf8mb4) collate utf8mb4_unicode_ci)'
             : '0';
-        $data = self::select($db, 'select a.email, s.name as state, a.last_updated_by, a.updated_at, '
-            . $inboxMatch . ' as has_inbox_mail' . $select . ' ' . $where . ' order by a.email limit 50 offset ?',
-            [...$paths, ...$params, $start])->fetch_all(MYSQLI_ASSOC);
+        $data = self::select(
+            $db,
+            'select a.email, s.name as state, a.last_updated_by, a.updated_at, '
+                . $inboxMatch . ' as has_inbox_mail' . $select . ' ' . $where . ' order by a.email limit 50 offset ?',
+            [...$paths, ...$params, $start]
+        )->fetch_all(MYSQLI_ASSOC);
         foreach ($data as &$row) {
             $values = new stdClass();
             foreach (array_values($columns) as $index => $column) {
@@ -282,8 +285,10 @@ class Applications extends RouteWrapper
         foreach ($ids as $xtype => $lookup) {
             $dropdown = self::select($db, "select table_name, lower(idfield) as idfield, lower(displayfield) as displayfield
                 from view_ds_renderer where binary concat('combobox_', table_name, '_', lower(name)) = ?", [$xtype])->fetch_assoc();
-            if ($dropdown === null || ($subScopes !== [] && !in_array($dropdown['table_name'], $subScopes, true))
-                || !self::canReadDataset($db, $dropdown['table_name'])) {
+            if (
+                $dropdown === null || ($subScopes !== [] && !in_array($dropdown['table_name'], $subScopes, true))
+                || !self::canReadDataset($db, $dropdown['table_name'])
+            ) {
                 continue;
             }
             foreach (array_chunk(array_map('strval', array_keys($lookup)), 250) as $batch) {
@@ -296,7 +301,8 @@ class Applications extends RouteWrapper
                     $id = $option[$dropdown['idfield']] ?? null;
                     $label = $option[$dropdown['displayfield']] ?? null;
                     if ((is_string($id) || is_int($id)) && isset($lookup[(string) $id])
-                        && is_scalar($label) && (string) $label !== '') {
+                        && is_scalar($label) && (string) $label !== ''
+                    ) {
                         $labels[$xtype][(string) $id] = (string) $label;
                     }
                 }
@@ -330,8 +336,10 @@ class Applications extends RouteWrapper
             throw new InvalidArgumentException('Ungültige Suchparameter.');
         }
         [$filterSql, $filterParams] = self::listFilters($columns, array_combine(array_keys($columns), $paths));
-        return ['from vm_application a ' . self::releasedJoin() . ' where locate(?, a.email) > 0' . $filterSql,
-            [$search, ...$filterParams]];
+        return [
+            'from vm_application a ' . self::releasedJoin() . ' where locate(?, a.email) > 0' . $filterSql,
+            [$search, ...$filterParams]
+        ];
     }
 
     private static function listColumns(mysqli $db): array
@@ -376,8 +384,10 @@ class Applications extends RouteWrapper
         $params = [];
         foreach ($filters as $filter) {
             $error = 'Ungültiger oder nicht freigegebener Listenfilter.';
-            if (!$filter instanceof stdClass || !is_string($filter->property ?? null)
-                || ($type = $columns[$filter->property]['filterType'] ?? null) === null) {
+            if (
+                !$filter instanceof stdClass || !is_string($filter->property ?? null)
+                || ($type = $columns[$filter->property]['filterType'] ?? null) === null
+            ) {
                 throw new InvalidArgumentException($error);
             }
             $path = $paths[$filter->property];
@@ -535,6 +545,7 @@ class Applications extends RouteWrapper
             $sections[$section] ??= ['label' => $section, 'fields' => []];
             $sections[$section]['fields'][] = [
                 'label' => $field['field_label'],
+                'xtype' => $field['field_type'],
                 'value' => $value === null || $value === '' ? '—' : $value,
             ];
         }
