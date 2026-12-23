@@ -87,7 +87,7 @@ create table if not exists `vm_application` (
     on update cascade on delete restrict,
     `form` json not null,
     primary key (`email`)
-);
+) WITH SYSTEM VERSIONING;
 
 delimiter //
 

@@ -108,13 +108,13 @@ class Applications extends RouteWrapper
         }, ['post'], true, [], static::writeScope());
     }
 
-    private static function db(): mysqli
+    protected static function db(): mysqli
     {
         return App::get('session')->getDB()?->mysqli
             ?? throw new RuntimeException('Mandantendatenbank nicht verfügbar.');
     }
 
-    private static function select(mysqli $db, string $sql, array $params = []): mysqli_result
+    protected static function select(mysqli $db, string $sql, array $params = []): mysqli_result
     {
         $result = $db->execute_query($sql, $params);
         if (!$result instanceof mysqli_result) {
@@ -164,10 +164,11 @@ class Applications extends RouteWrapper
         return 'join vm_application_states s on s.id = a.state and s.' . static::RELEASE_COLUMN . ' = 1';
     }
 
-    protected static function loadRecord(mysqli $db, string $email): ?array
+    protected static function loadRecord(mysqli $db, string $email, bool $lock = false): ?array
     {
         return self::select($db, 'select a.email, a.state, cast(a.form as binary) as form '
-            . 'from vm_application a ' . self::releasedJoin() . ' where a.email = ?', [$email])->fetch_assoc();
+            . 'from vm_application a ' . self::releasedJoin() . ' where a.email = ?'
+            . ($lock ? ' for update' : ''), [$email])->fetch_assoc();
     }
 
     private static function fields(mysqli $db): array
@@ -477,7 +478,7 @@ class Applications extends RouteWrapper
         return ['success' => false, 'msg' => $message];
     }
 
-    private static function respond(callable $action): void
+    protected static function respond(callable $action): void
     {
         App::contenttype('application/json');
         header('Cache-Control: no-store');

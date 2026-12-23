@@ -16,7 +16,7 @@ Dieser Leitfaden richtet sich an Mitarbeitende, die freigegebene Kandidatenprofi
 1. Im Backoffice **Kandidaturen** öffnen. Nach der Login-E-Mail-Adresse suchen, den Eintrag auswählen und auf **Öffnen** klicken.
 2. Status und Daten kontrollieren. Angezeigt werden nur die für das Backoffice freigegebenen Datensätze und Felder. Gesperrte Felder können nicht geändert werden.
 3. Nur die erforderlichen Korrekturen vornehmen und **Speichern** wählen. Das normale Speichern ändert weder den Status noch die Login-E-Mail-Adresse. Wenn das System zwischenzeitliche Änderungen meldet, das Profil erneut öffnen, die Werte vergleichen und erst dann erneut speichern.
-4. Das Kandidatenfoto kann angesehen und heruntergeladen werden. Ist ein Ausschnitt gespeichert, zeigt die Vorschau diesen und der Download liefert ihn als PNG; andernfalls steht das Original zur Verfügung. Foto und Ausschnitt lassen sich hier nicht ändern.
+4. Das Kandidatenfoto kann angesehen und heruntergeladen werden. Ist ein Ausschnitt gespeichert, zeigt die Vorschau diesen und der Download liefert ihn als PNG; andernfalls steht das Original zur Verfügung. Mit zusätzlichem Foto-Recht kann das Foto bei angenommenen Kandidaturen hochgeladen, ersetzt und zugeschnitten werden. Beim Ersetzen muss der Ausschnitt neu gewählt werden.
 
 ## Zuständigkeiten und Rückfragen
 
