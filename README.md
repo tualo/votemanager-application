@@ -210,9 +210,10 @@ Spaltenfilter und die E-Mail-Suche werden mit UND kombiniert. Für DS-Comboboxen
 bietet das Spaltenmenü eine durchsuchbare Mehrfachauswahl mit den Namen der
 Optionen. In der Tabellenspalte zeigt der generische DS-Renderer die Bezeichnung,
 sofern er vorhanden ist; sonst erscheint die gespeicherte ID. Liste und
-Excel-Export filtern nach den exakt gewählten IDs, und Excel exportiert die
-gespeicherten Werte. Damit Bezeichnungen und Optionen geladen werden können,
-benötigt die Rolle Leserechte auf dem jeweiligen DS-Auswahldatensatz.
+Excel-Export filtern nach den exakt gewählten IDs. Excel schreibt die
+Bezeichnungen der Optionen, sofern sie lesbar sind; sonst bleibt die ID
+erhalten. Damit Bezeichnungen und Optionen geladen werden können, benötigt die
+Rolle Leserechte auf dem jeweiligen DS-Auswahldatensatz.
 
 **Excel exportieren** lädt alle Treffer der aktuellen E-Mail-Suche und
 Spaltenfilter als `.xlsx`, auch über die sichtbare Seite hinaus. Die Datei enthält

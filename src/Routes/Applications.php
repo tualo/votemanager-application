@@ -21,6 +21,7 @@ use Tualo\Office\Basic\Route;
 use Tualo\Office\Basic\RouteWrapper;
 use Tualo\Office\Basic\TualoApplication as App;
 use Tualo\Office\DS\DSReadRoute;
+use Tualo\Office\DS\Scopes\DSReadScope;
 use Tualo\Office\Mail\PugMail;
 use Tualo\Office\PUG\PUG2;
 use Tualo\Office\PugTexts\Pug\Text;
@@ -166,9 +167,14 @@ class Applications extends RouteWrapper
 
     private static function canReadInbox(mysqli $db): bool
     {
+        return self::canReadDataset($db, 'mail_inbox');
+    }
+
+    private static function canReadDataset(mysqli $db, string $table): bool
+    {
         return self::select($db, "select 1 from ds_access d
             join view_session_groups g on g.`group` = d.role
-            where d.table_name = 'mail_inbox' and d.`read` = 1 limit 1")->fetch_row() !== null;
+            where d.table_name = ? and d.`read` = 1 limit 1", [$table])->fetch_row() !== null;
     }
 
     private static function listRecords(mysqli $db, bool $canReadInbox): array
@@ -210,10 +216,12 @@ class Applications extends RouteWrapper
         [$projection, $paths] = self::formProjection($fields);
         $rows = self::select($db, 'select a.email, a.state, a.created_at, a.updated_at, a.last_updated_by'
             . $projection . ' ' . $where . ' order by a.email', [...$paths, ...$params]);
-        $headers = ['email', 'state', 'created_at', 'updated_at', 'last_updated_by', ...array_column($fields, 'field_label')];
+        $baseHeaders = ['email', 'state', 'created_at', 'updated_at', 'last_updated_by'];
+        $headers = [...$baseHeaders, ...array_column($fields, 'field_label')];
         if ($rows->num_rows > 1048575 || count($headers) > 16384) {
             throw new InvalidArgumentException('Die Auswahl ist zu groß für ein Excel-Arbeitsblatt.');
         }
+        $labels = self::exportDropdownLabels($db, $rows, $fields, count($baseHeaders));
 
         $file = tmpfile();
         if ($file === false) {
@@ -228,7 +236,8 @@ class Applications extends RouteWrapper
                 do {
                     foreach ($row as $index => $value) {
                         if ($value !== null) {
-                            $sheet->setCellValueExplicit([$index + 1, $line], (string) $value, DataType::TYPE_STRING);
+                            $text = $line === 1 ? $value : ($labels[$index][(string) $value] ?? $value);
+                            $sheet->setCellValueExplicit([$index + 1, $line], (string) $text, DataType::TYPE_STRING);
                         }
                     }
                     ++$line;
@@ -246,6 +255,62 @@ class Applications extends RouteWrapper
         } finally {
             fclose($file);
         }
+    }
+
+    private static function exportDropdownLabels(mysqli $db, mysqli_result $rows, array $fields, int $offset): array
+    {
+        $dropdowns = [];
+        foreach ($fields as $index => $field) {
+            if (str_starts_with($field['field_type'], 'combobox_')) {
+                $dropdowns[$offset + $index] = $field['field_type'];
+            }
+        }
+        if ($dropdowns === [] || $rows->num_rows === 0 || !Route::canAccessByScope(DSReadScope::identifier())) {
+            return [];
+        }
+        $ids = [];
+        while (($row = $rows->fetch_row()) !== null) {
+            foreach ($dropdowns as $index => $xtype) {
+                if ($row[$index] !== null && $row[$index] !== '') {
+                    $ids[$xtype][(string) $row[$index]] = true;
+                }
+            }
+        }
+        $rows->data_seek(0);
+
+        $subScopes = Route::getUserSubScopes(DSReadScope::identifier());
+        $labels = [];
+        foreach ($ids as $xtype => $lookup) {
+            $dropdown = self::select($db, "select table_name, lower(idfield) as idfield, lower(displayfield) as displayfield
+                from view_ds_renderer where binary concat('combobox_', table_name, '_', lower(name)) = ?", [$xtype])->fetch_assoc();
+            if ($dropdown === null || ($subScopes !== [] && !in_array($dropdown['table_name'], $subScopes, true))
+                || !self::canReadDataset($db, $dropdown['table_name'])) {
+                continue;
+            }
+            foreach (array_chunk(array_map('strval', array_keys($lookup)), 250) as $batch) {
+                $result = DSReadRoute::read(App::get('session')->getDB(), $dropdown['table_name'], [
+                    'filter' => [['property' => $dropdown['idfield'], 'operator' => 'in', 'value' => $batch]],
+                    'count' => 0,
+                    'limit' => count($batch),
+                ]);
+                foreach ($result['data'] as $option) {
+                    $id = $option[$dropdown['idfield']] ?? null;
+                    $label = $option[$dropdown['displayfield']] ?? null;
+                    if ((is_string($id) || is_int($id)) && isset($lookup[(string) $id])
+                        && is_scalar($label) && (string) $label !== '') {
+                        $labels[$xtype][(string) $id] = (string) $label;
+                    }
+                }
+            }
+        }
+
+        $result = [];
+        foreach ($dropdowns as $index => $xtype) {
+            if (isset($labels[$xtype])) {
+                $result[$index] = $labels[$xtype];
+            }
+        }
+        return $result;
     }
 
     private static function formProjection(array $fields, string $tableAlias = 'a'): array

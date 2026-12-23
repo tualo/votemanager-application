@@ -4,6 +4,8 @@ namespace Tualo\Office\Basic {
     class Route
     {
         public static array $routes = [];
+        public static array $dsSubScopes = [];
+        public static bool $dsRead = false;
 
         public static function add(string $path, callable $handler, array $methods, bool $session, array $inputs = [], string $scope = 'basic'): void
         {
@@ -12,7 +14,12 @@ namespace Tualo\Office\Basic {
 
         public static function canAccessByScope(string $scope): bool
         {
-            return false;
+            return $scope === 'ds.read' && self::$dsRead;
+        }
+
+        public static function getUserSubScopes(string $scope): array
+        {
+            return self::$dsSubScopes;
         }
     }
 
@@ -56,8 +63,14 @@ namespace Tualo\Office\DS {
         public static function read(\mysqli $db, string $table, array $request): array
         {
             [$filter] = $request['filter'];
-            \expect($table === 'stimmzettel' && $filter['property'] === 'id'
-                && $filter['operator'] === '=', 'Combobox metadata must select the configured dataset and ID field');
+            \expect($table === 'stimmzettel' && $filter['property'] === 'id',
+                'Combobox metadata must select the configured dataset and ID field');
+            if ($filter['operator'] === 'in') {
+                \expect($filter['value'] === ['007'] && $request['limit'] === 1,
+                    'Excel loads each selected ID only once and keeps leading zeros');
+                return ['data' => [['id' => '007', 'name' => '=Industrie']]];
+            }
+            \expect($filter['operator'] === '=', 'Combobox validation uses exact ID equality');
             return ['data' => $db->execute_query('select id from available_ballots where id = ?', [$filter['value']])
                 ->fetch_all(MYSQLI_ASSOC)];
         }
@@ -71,6 +84,7 @@ namespace {
 
     require __DIR__ . '/../src/Scopes/ApplicationReadScope.php';
     require __DIR__ . '/../src/Scopes/ApplicationWriteScope.php';
+    require __DIR__ . '/../../ds/src/Scopes/DSReadScope.php';
     require __DIR__ . '/../src/Routes/Applications.php';
 
     function expect(bool $condition, string $message): void
@@ -264,7 +278,13 @@ namespace {
         && $current($rejected)['state'] === 3, 'Rejection records status 3');
     expect($sent === [[$email, 'accept'], [$rejected, 'reject']], 'Only confirmed server-side transitions notify the stored address');
     if (class_exists(\PhpOffice\PhpSpreadsheet\Spreadsheet::class)) {
-        $form = '{"name":"Exporttreffer","frozen":"=1+1","hidden":"intern","unknown":"nicht exportieren","ballot":"007"}';
+        $db->query('create temporary table view_ds_renderer
+            (table_name varchar(128), name varchar(100), idfield varchar(100), displayfield varchar(100))');
+        $db->query("insert into view_ds_renderer values ('stimmzettel', 'id', 'id', 'name')");
+        $db->query("insert into ds_access values ('stimmzettel', 'inbox-reader', 1)");
+        Route::$dsRead = true;
+        Route::$dsSubScopes = ['stimmzettel'];
+        $form = '{"name":"Exporttreffer","frozen":"=1+1","hidden":"intern","unknown":"nicht exportieren","ballot":"007","unregistered":"008"}';
         for ($i = 1; $i <= 51; ++$i) {
             $db->execute_query('insert into vm_application (email, state, form) values (?, 1, ?)',
                 [sprintf('export-%02d@example.invalid', $i), $form]);
@@ -290,7 +310,17 @@ namespace {
                 && $sheet->getCell('A52')->getValue() === 'export-51@example.invalid',
                 'Export includes all matching pages and excludes rows outside the search, filters, and release rules');
             expect($sheet->getCell('I2')->getValue() === '=1+1' && $sheet->getCell('I2')->getDataType() === 's'
-                && $sheet->getCell('J2')->getValue() === '007', 'Formulas are literal text and leading zeros survive');
+                && $sheet->getCell('J2')->getValue() === '=Industrie' && $sheet->getCell('J2')->getDataType() === 's'
+                && $sheet->getCell('K2')->getValue() === '008', 'DS labels are literal text; unregistered values keep their IDs');
+            $workbook->disconnectWorksheets();
+            Route::$dsSubScopes = ['other'];
+            rewind($file);
+            ftruncate($file, 0);
+            fwrite($file, $call('exportRecords', $db));
+            fflush($file);
+            $workbook = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx())->load(stream_get_meta_data($file)['uri']);
+            expect($workbook->getActiveSheet()->getCell('J2')->getValue() === '007',
+                'The original ID is exported if the session cannot read the lookup table');
             $workbook->disconnectWorksheets();
         } finally {
             fclose($file);
