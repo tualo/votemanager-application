@@ -222,6 +222,16 @@ und der im Backoffice sichtbaren Formularfelder. Er ist nur für aktuell
 freigegebene Datensätze verfügbar und benötigt die MariaDB-Systemversionierung
 von `vm_application`.
 
+**PDF aktuell** und **PDF Einreichung** laden ein A4-Dokument pro Datensatz
+herunter. Der Einreichungsstand ist der letzte Wechsel auf **Eingereicht** (`1`)
+in der Systemhistorie; spätere Bearbeitungen in diesem Status ändern ihn nicht.
+Ohne gespeicherten Einreichungsstand ist nur das aktuelle PDF verfügbar.
+Die Dokumente verwenden die derzeit im Backoffice sichtbaren Felddefinitionen
+mit ihren Labels, Sektionen und ihrer Reihenfolge. Auswahlfelder zeigen die
+gespeicherten IDs. Installieren Sie die Vorlage `vm-application-record-pdf` mit
+`./tm install-pug-votemanager-application --client=<MANDANT>` in `ds_pug_templates`.
+Die PDFs werden lokal gerendert; ein externer PDF-Dienst ist nicht erforderlich.
+
 Mit Leserecht auf `mail_inbox` erscheint in der Übersicht bei passenden
 Absenderadressen die Schaltfläche **Nachrichten**. Sie öffnet die DS-Liste
 des Posteingangs mit einem exakten Filter auf die E-Mail-Adresse. Voraussetzung

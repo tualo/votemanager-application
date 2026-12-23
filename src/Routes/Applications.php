@@ -2,7 +2,10 @@
 
 namespace Tualo\Office\VoteManagerApplication\Routes;
 
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use Exception;
+use Generator;
 use InvalidArgumentException;
 use JsonException;
 use mysqli;
@@ -94,6 +97,25 @@ class Applications extends RouteWrapper
 
         Route::add(static::PATH . '/history', static function () {
             self::respond(static fn() => self::recordHistory(self::db(), self::email($_GET['email'] ?? null)));
+        }, ['get'], true, [], static::scope());
+
+        Route::add(static::PATH . '/pdf$', static function () {
+            self::respond(static function () {
+                $mode = $_GET['stand'] ?? null;
+                if ($mode !== 'aktuell' && $mode !== 'einreichung') {
+                    throw new InvalidArgumentException('Ungültiger Stand für das PDF.');
+                }
+                $document = self::recordPdfData(self::db(), self::email($_GET['email'] ?? null), $mode === 'einreichung');
+                if (!isset($document['sections'])) {
+                    return $document;
+                }
+                $pdf = self::renderRecordPdf($document);
+                App::contenttype('application/pdf');
+                header('Content-Disposition: attachment; filename="Kandidatur-' . $mode . '.pdf"');
+                App::body($pdf);
+                Route::$finished = true;
+                return [];
+            });
         }, ['get'], true, [], static::scope());
 
         Route::add(static::PATH . '/record', static function () {
@@ -317,21 +339,38 @@ class Applications extends RouteWrapper
             . ($lock ? ' for update' : ''), [$email])->fetch_assoc();
     }
 
-    private static function recordHistory(mysqli $db, string $email): array
+    private static function recordVersions(mysqli $db, string $email, array $fields, bool $currentOnly = false): mysqli_result
     {
-        $fields = self::fields($db);
         [$projection, $paths] = self::formProjection($fields, 'h');
-        $rows = self::select($db, 'select h.email, h.state, h.created_at, h.updated_at, h.last_updated_by,
+        return self::select($db, 'select h.email, h.state, h.created_at, h.updated_at, h.last_updated_by,
                 h.row_start as valid_from, h.row_end as valid_until, states.name as state_label' . $projection . '
-            from vm_application for system_time all as h
+            from vm_application' . ($currentOnly ? '' : ' for system_time all') . ' as h
             join vm_application a on a.email = h.email ' . self::releasedJoin() . '
             left join vm_application_states states on states.id = h.state
             where h.email = ? order by h.row_start desc', [...$paths, $email]);
+    }
+
+    private static function versionPairs(mysqli_result $rows): Generator
+    {
         $current = $rows->fetch_assoc();
-        if ($current === null) {
+        while ($current !== null) {
+            $previous = $rows->fetch_assoc();
+            // A gap separates a deleted record from a later reuse of the same address.
+            if ($previous !== null && $previous['valid_until'] !== $current['valid_from']) {
+                $previous = null;
+            }
+            yield [$current, $previous];
+            $current = $previous;
+        }
+    }
+
+    private static function recordHistory(mysqli $db, string $email): array
+    {
+        $fields = self::fields($db);
+        $rows = self::recordVersions($db, $email, $fields);
+        if ($rows->num_rows === 0) {
             return self::failure(404, 'Dieser Datensatz ist nicht verfügbar.');
         }
-
         $labels = [
             'email' => 'E-Mail',
             'state' => 'Status',
@@ -340,12 +379,7 @@ class Applications extends RouteWrapper
             'last_updated_by' => 'Zuletzt geändert von',
         ];
         $events = [];
-        while (true) {
-            $previous = $rows->fetch_assoc();
-            // A gap separates a deleted record from a later reuse of the same address.
-            if ($previous !== null && $previous['valid_until'] !== $current['valid_from']) {
-                $previous = null;
-            }
+        foreach (self::versionPairs($rows) as [$current, $previous]) {
             $changes = [];
             foreach ($labels as $key => $label) {
                 $before = $previous[$key] ?? null;
@@ -374,12 +408,71 @@ class Applications extends RouteWrapper
                     'changes' => $changes,
                 ];
             }
-            if ($previous === null) {
-                break;
-            }
-            $current = $previous;
         }
         return ['events' => array_reverse($events)];
+    }
+
+    private static function recordPdfData(mysqli $db, string $email, bool $submitted): array
+    {
+        $fields = self::fields($db);
+        $rows = self::recordVersions($db, $email, $fields, !$submitted);
+        if ($rows->num_rows === 0) {
+            return self::failure(404, 'Dieser Datensatz ist nicht verfügbar.');
+        }
+        $record = null;
+        if ($submitted) {
+            foreach (self::versionPairs($rows) as [$current, $previous]) {
+                if ((int) $current['state'] === self::SUBMITTED && (int) ($previous['state'] ?? 0) !== self::SUBMITTED) {
+                    $record = $current;
+                    break;
+                }
+            }
+        } else {
+            $record = $rows->fetch_assoc();
+        }
+        if ($record === null) {
+            return self::failure(404, 'Für diesen Datensatz ist kein Einreichungsstand gespeichert.');
+        }
+
+        $sections = [];
+        foreach ($fields as $index => $field) {
+            $value = $record['form_value_' . $index];
+            if ($field['field_type'] === 'boolean') {
+                $value = match ($value) {
+                    '1', 'true' => 'Ja',
+                    '0', 'false' => 'Nein',
+                    default => $value,
+                };
+            }
+            $section = $field['field_section'] ?? '';
+            $sections[$section] ??= ['label' => $section, 'fields' => []];
+            $sections[$section]['fields'][] = [
+                'label' => $field['field_label'],
+                'value' => $value === null || $value === '' ? '—' : $value,
+            ];
+        }
+        return [
+            'title' => $submitted ? 'Kandidatur – Stand der Einreichung' : 'Kandidatur – aktueller Stand',
+            'email' => $record['email'],
+            'status' => self::historyState($record),
+            'stand' => $record['valid_from'],
+            'sections' => array_values($sections),
+        ];
+    }
+
+    private static function renderRecordPdf(array $document): string
+    {
+        try {
+            $html = (new PUG2(App::get('session')->getDB()))->render('vm-application-record-pdf', ['document' => $document]);
+            $pdf = new Dompdf(new Options(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans']));
+            $pdf->setPaper('A4', 'portrait');
+            $pdf->loadHtml($html, 'UTF-8');
+            $pdf->render();
+            $pdf->getCanvas()->page_text(470, 810, 'Seite {PAGE_NUM} / {PAGE_COUNT}', $pdf->getFontMetrics()->getFont('DejaVu Sans'), 9);
+            return $pdf->output();
+        } catch (Exception $e) {
+            throw new RuntimeException('Das Kandidatur-PDF konnte nicht erstellt werden.', previous: $e);
+        }
     }
 
     private static function historyState(?array $row): ?string

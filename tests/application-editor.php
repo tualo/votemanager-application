@@ -127,6 +127,7 @@ namespace {
     expect((Route::$routes['get /votemanager-application/record'] ?? null) === [true, 'votemanager-application.read'], 'Read requires session and scope');
     expect((Route::$routes['get /votemanager-application/export'] ?? null) === [true, 'votemanager-application.read'], 'Export requires the same access as the list');
     expect((Route::$routes['get /votemanager-application/history'] ?? null) === [true, 'votemanager-application.read'], 'History requires the same access as the list');
+    expect((Route::$routes['get /votemanager-application/pdf$'] ?? null) === [true, 'votemanager-application.read'], 'PDF requires the same access as the list');
     expect((Route::$routes['post /votemanager-application/record'] ?? null) === [true, 'votemanager-application.write'], 'Write requires session and scope');
     expect((Route::$routes['post /votemanager-application/decision'] ?? null) === [true, 'votemanager-application.write'], 'Decision requires session and write scope');
     $_GET = ['search' => 'example', 'start' => '0'];
@@ -298,9 +299,34 @@ namespace {
             && $changes['Name'] === ['label' => 'Name', 'before' => 'Vorher', 'after' => 'Nachher']
             && $changes['Geburtstag']['before'] === '2000-01-01' && $changes['Geburtstag']['after'] === null
             && !isset($changes['Verborgen'], $changes['form']), 'History reports changes and removals, without hidden fields or raw JSON');
+        $db->query("set timestamp = unix_timestamp('2025-01-06 10:00:00')");
+        $db->execute_query('update vm_application set state = -1 where email = ?', [$email]);
+        $db->query("set timestamp = unix_timestamp('2025-01-07 10:00:00')");
+        $db->execute_query("update vm_application set state = 1, form = '{\"name\":\"Erneut eingereicht\",\"flag\":\"0\",\"hidden\":\"privat\"}' where email = ?", [$email]);
+        $db->query("set timestamp = unix_timestamp('2025-01-08 10:00:00')");
+        $db->execute_query("update vm_application set form = '{\"name\":\"Nachträglich korrigiert\",\"flag\":\"1\"}' where email = ?", [$email]);
+        $db->query("set timestamp = unix_timestamp('2025-01-09 10:00:00')");
+        $db->execute_query('update vm_application set state = 2 where email = ?', [$email]);
+
+        $submitted = $call('recordPdfData', $db, $email, true);
+        $current = $call('recordPdfData', $db, $email, false);
+        $submittedFields = array_column(array_merge(...array_column($submitted['sections'], 'fields')), 'value', 'label');
+        $currentFields = array_column(array_merge(...array_column($current['sections'], 'fields')), 'value', 'label');
+        expect(str_starts_with($submitted['stand'], '2025-01-07 10:00:00') && $submitted['status'] === 'Eingereicht (1)'
+            && $submittedFields['Name'] === 'Erneut eingereicht' && $submittedFields['Merkmal'] === 'Nein'
+            && !isset($submittedFields['Verborgen']), 'PDF uses the latest entry into submitted state, not subsequent edits or hidden fields');
+        expect(str_starts_with($current['stand'], '2025-01-09 10:00:00') && $current['status'] === 'Angenommen (2)'
+            && $currentFields['Name'] === 'Nachträglich korrigiert' && $currentFields['Merkmal'] === 'Ja',
+            'Current PDF uses the actual current version');
+        $db->query("insert into vm_application (email, state, form) values ('never@example.invalid', 2, '{}')");
+        expect($call('recordPdfData', $db, 'never@example.invalid', true)['success'] === false && http_response_code() === 404,
+            'An acceptance without a recorded submission does not produce a submission PDF');
         $db->query('update vm_application_states set use_in_form = 0 where id = 2');
         expect($call('recordHistory', $db, $email)['success'] === false && http_response_code() === 404,
             'History is inaccessible when the current record is not released, even if a past version was released');
+        expect($call('recordPdfData', $db, $email, true)['success'] === false
+            && $call('recordPdfData', $db, $email, false)['success'] === false && http_response_code() === 404,
+            'Neither PDF is available once the current record is no longer released');
     } finally {
         $db->query('set timestamp = default');
         $db->query('drop table vm_application');

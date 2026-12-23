@@ -66,7 +66,31 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
                     }
                 }
             }
-        }
+        },
+        ...[
+            { mode: 'aktuell', label: 'PDF aktuell', tooltip: 'PDF mit den aktuellen Angaben herunterladen' },
+            { mode: 'einreichung', label: 'PDF Einreichung', tooltip: 'PDF mit den Angaben bei der letzten Einreichung herunterladen' }
+        ].map(pdf => ({
+            xtype: 'widgetcolumn',
+            text: pdf.label,
+            width: 110,
+            sortable: false,
+            stopSelection: true,
+            widget: {
+                xtype: 'glyphtool',
+                glyphPrefix: 'fa fa-',
+                glyph: 'file-pdf',
+                tooltip: pdf.tooltip,
+                handler: function (event, target, owner, tool) {
+                    const record = tool.getWidgetRecord();
+                    if (record) {
+                        const view = tool.getWidgetColumn().up('grid');
+                        const params = new URLSearchParams({ email: record.get('email'), stand: pdf.mode });
+                        view.downloadFile('pdf?' + params, 'application/pdf', view.editorTitle + '-' + pdf.mode + '.pdf', tool);
+                    }
+                }
+            }
+        }))
     ],
 
     beforeDestroy: function () {
@@ -207,23 +231,27 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
         });
     },
 
-    exportExcel: async function (button) {
+    exportExcel: function (button) {
         const proxy = this.store.getProxy();
         const params = new URLSearchParams({
             search: this.down('#emailSearch').getValue(),
             filter: proxy.encodeFilters(this.store.getFilters().getRange())
         });
+        return this.downloadFile('export?' + params,
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', this.title + '.xlsx', button);
+    },
+
+    downloadFile: async function (path, mime, filename, button) {
         button.setDisabled(true);
         try {
-            const response = await fetch(this.routePath + 'export?' + params);
-            if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !==
-                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+            const response = await fetch(this.routePath + path);
+            if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !== mime) {
                 throw this.requestError(response.status, Ext.decode(await response.text(), true));
             }
             const url = URL.createObjectURL(await response.blob());
             const link = document.createElement('a');
             link.href = url;
-            link.download = this.title + '.xlsx';
+            link.download = filename;
             try {
                 link.click();
             } finally {
