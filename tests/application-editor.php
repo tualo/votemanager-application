@@ -96,7 +96,8 @@ namespace {
     $db->query('create temporary table vm_application_states (id int primary key, name varchar(100), use_in_form int not null default 0)');
     $db->query('create temporary table vm_application (
         email varchar(255) primary key, state int, form json not null,
-        last_updated_by varchar(255), updated_at timestamp default current_timestamp() on update current_timestamp()
+        last_updated_by varchar(255), created_at timestamp default current_timestamp(),
+        updated_at timestamp default current_timestamp() on update current_timestamp()
     ) engine=InnoDB');
     $db->query('create temporary table vm_application_fields_types (field_type varchar(255) primary key)');
     $db->query('create temporary table vm_application_fields (
@@ -124,6 +125,7 @@ namespace {
 
     Applications::register();
     expect((Route::$routes['get /votemanager-application/record'] ?? null) === [true, 'votemanager-application.read'], 'Read requires session and scope');
+    expect((Route::$routes['get /votemanager-application/export'] ?? null) === [true, 'votemanager-application.read'], 'Export requires the same access as the list');
     expect((Route::$routes['post /votemanager-application/record'] ?? null) === [true, 'votemanager-application.write'], 'Write requires session and scope');
     expect((Route::$routes['post /votemanager-application/decision'] ?? null) === [true, 'votemanager-application.write'], 'Decision requires session and write scope');
     $_GET = ['search' => 'example', 'start' => '0'];
@@ -232,5 +234,39 @@ namespace {
     expect($decide($rejected, $version($rejected), 'reject', $notify) === []
         && $current($rejected)['state'] === 3, 'Rejection records status 3');
     expect($sent === [[$email, 'accept'], [$rejected, 'reject']], 'Only confirmed server-side transitions notify the stored address');
+    if (class_exists(\PhpOffice\PhpSpreadsheet\Spreadsheet::class)) {
+        $form = '{"name":"Exporttreffer","frozen":"=1+1","hidden":"intern","unknown":"nicht exportieren","ballot":"007"}';
+        for ($i = 1; $i <= 51; ++$i) {
+            $db->execute_query('insert into vm_application (email, state, form) values (?, 1, ?)',
+                [sprintf('export-%02d@example.invalid', $i), $form]);
+        }
+        $db->execute_query('insert into vm_application (email, state, form) values (?, 3, ?), (?, 1, ?), (?, 1, ?)',
+            ['export-hidden@example.invalid', $form, 'export-nonmatch@example.invalid', '{}', 'outside@example.invalid', $form]);
+        $db->query('update vm_application_states set use_in_form = 0 where id = 3');
+        $_GET = ['search' => 'export-', 'start' => '50',
+            'filter' => '[{"property":"form_name","operator":"like","value":"treffer"}]'];
+        $file = tmpfile();
+        try {
+            fwrite($file, $call('exportRecords', $db));
+            fflush($file);
+            $workbook = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx())->load(stream_get_meta_data($file)['uri']);
+            $sheet = $workbook->getActiveSheet();
+            expect($sheet->rangeToArray('A1:K1')[0] === [
+                'email', 'state', 'created_at', 'updated_at', 'last_updated_by', 'Name', 'Geburtstag', 'Merkmal',
+                'Geschützt', 'Stimmzettel', 'Unbekannte Auswahl',
+            ], 'Export contains base fields without form and all visible field labels, including non-grid fields');
+            expect($sheet->getHighestDataRow() === 52 && $sheet->getCell('A2')->getValue() === 'export-01@example.invalid'
+                && $sheet->getCell('A52')->getValue() === 'export-51@example.invalid',
+                'Export includes all matching pages and excludes rows outside the search, filters, and release rules');
+            expect($sheet->getCell('I2')->getValue() === '=1+1' && $sheet->getCell('I2')->getDataType() === 's'
+                && $sheet->getCell('J2')->getValue() === '007', 'Formulas are literal text and leading zeros survive');
+            $workbook->disconnectWorksheets();
+        } finally {
+            fclose($file);
+        }
+    } else {
+        echo "XLSX checks skipped: load the Composer autoloader with php -d auto_prepend_file=/path/to/vendor/autoload.php.\n";
+    }
+
     echo "Application editor checks passed.\n";
 }

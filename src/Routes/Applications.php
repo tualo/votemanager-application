@@ -8,6 +8,10 @@ use JsonException;
 use mysqli;
 use mysqli_result;
 use mysqli_sql_exception;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Exception as SpreadsheetException;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
 use stdClass;
 use Tualo\Office\Basic\Route;
@@ -77,6 +81,17 @@ class Applications extends RouteWrapper
             });
         }, ['get'], true, [], static::scope());
 
+        Route::add(static::PATH . '/export', static function () {
+            self::respond(static function () {
+                $file = self::exportRecords(self::db());
+                App::contenttype('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                header('Content-Disposition: attachment; filename="' . basename(static::PATH) . '.xlsx"');
+                App::body($file);
+                Route::$finished = true;
+                return [];
+            });
+        }, ['get'], true, [], static::scope());
+
         Route::add(static::PATH . '/record', static function () {
             self::respond(static function () {
                 $db = self::db();
@@ -132,21 +147,13 @@ class Applications extends RouteWrapper
 
     private static function listRecords(mysqli $db, bool $canReadInbox): array
     {
-        $search = $_GET['search'] ?? '';
         $start = filter_var($_GET['start'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
-        if (!is_string($search) || strlen($search) > 1020 || $start === false) {
-            throw new InvalidArgumentException('Ungültige Such- oder Seitenparameter.');
+        if ($start === false) {
+            throw new InvalidArgumentException('Ungültige Seitenparameter.');
         }
         $columns = self::listColumns($db);
-        $paths = [];
-        $select = '';
-        foreach (array_values($columns) as $index => $column) {
-            $paths[$column['dataIndex']] = '$.' . json_encode($column['field_name'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-            $select .= ', json_value(a.form, ?) as form_value_' . $index;
-        }
-        [$filterSql, $filterParams] = self::listFilters($columns, $paths);
-        $where = 'from vm_application a ' . self::releasedJoin() . ' where locate(?, a.email) > 0' . $filterSql;
-        $params = [$search, ...$filterParams];
+        [$select, $paths] = self::formProjection($columns);
+        [$where, $params] = self::recordsWhere($columns, $paths);
         $total = self::select($db, 'select count(*) ' . $where, $params)->fetch_row();
         $inboxMatch = $canReadInbox
             ? 'exists (select 1 from mail_inbox m
@@ -154,7 +161,7 @@ class Applications extends RouteWrapper
             : '0';
         $data = self::select($db, 'select a.email, s.name as state, a.last_updated_by, a.updated_at, '
             . $inboxMatch . ' as has_inbox_mail' . $select . ' ' . $where . ' order by a.email limit 50 offset ?',
-            [...array_values($paths), ...$params, $start])->fetch_all(MYSQLI_ASSOC);
+            [...$paths, ...$params, $start])->fetch_all(MYSQLI_ASSOC);
         foreach ($data as &$row) {
             $values = new stdClass();
             foreach (array_values($columns) as $index => $column) {
@@ -166,6 +173,75 @@ class Applications extends RouteWrapper
         }
         unset($row);
         return ['data' => $data, 'total' => (int) $total[0], 'metaData' => ['listColumns' => array_values($columns)]];
+    }
+
+    private static function exportRecords(mysqli $db): string
+    {
+        $columns = self::listColumns($db);
+        [, $filterPaths] = self::formProjection($columns);
+        [$where, $params] = self::recordsWhere($columns, $filterPaths);
+        $fields = self::fields($db);
+        [$projection, $paths] = self::formProjection($fields);
+        $rows = self::select($db, 'select a.email, a.state, a.created_at, a.updated_at, a.last_updated_by'
+            . $projection . ' ' . $where . ' order by a.email', [...$paths, ...$params]);
+        $headers = ['email', 'state', 'created_at', 'updated_at', 'last_updated_by', ...array_column($fields, 'field_label')];
+        if ($rows->num_rows > 1048575 || count($headers) > 16384) {
+            throw new InvalidArgumentException('Die Auswahl ist zu groß für ein Excel-Arbeitsblatt.');
+        }
+
+        $file = tmpfile();
+        if ($file === false) {
+            throw new RuntimeException('Die Excel-Datei konnte nicht angelegt werden.');
+        }
+        try {
+            $workbook = new Spreadsheet();
+            try {
+                $sheet = $workbook->getActiveSheet();
+                $row = $headers;
+                $line = 1;
+                do {
+                    foreach ($row as $index => $value) {
+                        if ($value !== null) {
+                            $sheet->setCellValueExplicit([$index + 1, $line], (string) $value, DataType::TYPE_STRING);
+                        }
+                    }
+                    ++$line;
+                } while (($row = $rows->fetch_row()) !== null);
+                (new Xlsx($workbook))->save($file);
+            } finally {
+                $workbook->disconnectWorksheets();
+            }
+            if (!rewind($file) || ($content = stream_get_contents($file)) === false || $content === '') {
+                throw new RuntimeException('Die Excel-Datei konnte nicht gelesen werden.');
+            }
+            return $content;
+        } catch (SpreadsheetException $e) {
+            throw new RuntimeException('Die Excel-Datei konnte nicht erstellt werden.', previous: $e);
+        } finally {
+            fclose($file);
+        }
+    }
+
+    private static function formProjection(array $fields): array
+    {
+        $sql = '';
+        $paths = [];
+        foreach (array_values($fields) as $index => $field) {
+            $sql .= ', json_value(a.form, ?) as form_value_' . $index;
+            $paths[] = '$.' . json_encode($field['field_name'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        }
+        return [$sql, $paths];
+    }
+
+    private static function recordsWhere(array $columns, array $paths): array
+    {
+        $search = $_GET['search'] ?? '';
+        if (!is_string($search) || strlen($search) > 1020) {
+            throw new InvalidArgumentException('Ungültige Suchparameter.');
+        }
+        [$filterSql, $filterParams] = self::listFilters($columns, array_combine(array_keys($columns), $paths));
+        return ['from vm_application a ' . self::releasedJoin() . ' where locate(?, a.email) > 0' . $filterSql,
+            [$search, ...$filterParams]];
     }
 
     private static function listColumns(mysqli $db): array

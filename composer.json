@@ -20,6 +20,7 @@
   "minimum-stability": "dev",
   "require": {
     "php": ">=8.2",
+    "phpoffice/phpspreadsheet": "^5.7",
     "tualo/cms": ">1.0.12",
     "tualo/extjscmplr": "^1.0",
     "tualo/pug-texts": "^1.0",
@@ -28,5 +29,5 @@
     "tualo/system-settings": ">=1.0",
     "tualo/mail-inbox": ">=1.0"
   },
-  "version": "1.0.53"
+  "version": "1.0.54"
 }

@@ -95,6 +95,7 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
         });
         view.tbar = [{
             xtype: 'textfield',
+            itemId: 'emailSearch',
             emptyText: 'E-Mail suchen',
             maxLength: 255,
             listeners: {
@@ -117,6 +118,10 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
                     view.openEditor(record.get('email'));
                 }
             }
+        }, {
+            xtype: 'button',
+            text: 'Excel exportieren',
+            handler: button => view.exportExcel(button)
         }];
         view.bbar = { xtype: 'pagingtoolbar', store: view.store, displayInfo: true };
         view.callParent(arguments);
@@ -129,6 +134,39 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
                 view.openEditor(record.get('email'));
             }
         });
+    },
+
+    exportExcel: async function (button) {
+        const proxy = this.store.getProxy();
+        const params = new URLSearchParams({
+            search: this.down('#emailSearch').getValue(),
+            filter: proxy.encodeFilters(this.store.getFilters().getRange())
+        });
+        button.setDisabled(true);
+        try {
+            const response = await fetch(this.routePath + 'export?' + params);
+            if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !==
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+                throw this.requestError(response.status, Ext.decode(await response.text(), true));
+            }
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = this.title + '.xlsx';
+            try {
+                link.click();
+            } finally {
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+        } catch (error) {
+            if (!this.destroyed && !this.destroying) {
+                this.showError(error);
+            }
+        } finally {
+            if (!button.destroyed && !button.destroying) {
+                button.setDisabled(false);
+            }
+        }
     },
 
     requestError: function (status, data) {

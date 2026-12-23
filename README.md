@@ -209,6 +209,12 @@ gespeicherten JSON-Werten über alle freigegebenen Seiten hinweg. Mehrere
 Spaltenfilter und die E-Mail-Suche werden mit UND kombiniert. Bei Auswahlfeldern
 wird die gespeicherte ID angezeigt und gefiltert, nicht der Name der Option.
 
+**Excel exportieren** lädt alle Treffer der aktuellen E-Mail-Suche und
+Spaltenfilter als `.xlsx`, auch über die sichtbare Seite hinaus. Die Datei enthält
+die Stammdaten aus `vm_application` ohne die JSON-Spalte `form`, gefolgt von allen
+im Backoffice sichtbaren Formularfeldern mit ihrem Label als Überschrift. Ein Feld
+muss dafür nicht als Listenspalte aktiviert sein.
+
 Mit Leserecht auf `mail_inbox` erscheint in der Übersicht bei passenden
 Absenderadressen die Schaltfläche **Nachrichten**. Sie öffnet die DS-Liste
 des Posteingangs mit einem exakten Filter auf die E-Mail-Adresse. Voraussetzung
