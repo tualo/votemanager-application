@@ -48,12 +48,83 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
                     }
                 }
             }
+        }, {
+            xtype: 'widgetcolumn',
+            text: 'Verlauf',
+            width: 75,
+            sortable: false,
+            stopSelection: true,
+            widget: {
+                xtype: 'glyphtool',
+                glyphPrefix: 'fa fa-',
+                glyph: 'history',
+                tooltip: 'Änderungsverlauf anzeigen',
+                handler: function (event, target, owner, tool) {
+                    const record = tool.getWidgetRecord();
+                    if (record) {
+                        tool.getWidgetColumn().up('grid').openHistory(record.get('email'));
+                    }
+                }
+            }
         }
     ],
 
     beforeDestroy: function () {
         this.editorWindow?.destroy();
         this.callParent(arguments);
+    },
+
+    openHistory: async function (email) {
+        const encode = Ext.String.htmlEncode;
+        const renderValue = value => value == null ? '—' : value === '' ? '(leer)' :
+            encode(String(value)).replace(/\r\n|\r|\n/g, '<br>');
+        const dialog = Ext.create('Ext.window.Window', {
+            title: 'Änderungsverlauf – ' + encode(email),
+            modal: true,
+            width: 1000,
+            height: 580,
+            maxWidth: Ext.Element.getViewportWidth(),
+            maxHeight: Ext.Element.getViewportHeight(),
+            layout: 'fit',
+            items: [{
+                xtype: 'grid',
+                emptyText: 'Keine Änderungen vorhanden.',
+                store: {
+                    fields: ['at', 'by', 'initial', 'label', 'before', 'after']
+                },
+                columns: [
+                    { text: 'Zeitpunkt', dataIndex: 'at', width: 200, renderer: (value, meta, record) => {
+                        const stamp = encode(value.replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1'));
+                        return record.get('initial') ? stamp + '<br>Erster gespeicherter Stand' : stamp;
+                    } },
+                    { text: 'Bearbeitet von', dataIndex: 'by', flex: 1, renderer: renderValue },
+                    { text: 'Feld', dataIndex: 'label', flex: 1, renderer: renderValue },
+                    { text: 'Vorher', dataIndex: 'before', flex: 2, cellWrap: true, renderer: renderValue },
+                    { text: 'Nachher', dataIndex: 'after', flex: 2, cellWrap: true, renderer: renderValue }
+                ].map(column => ({ ...column, sortable: false }))
+            }],
+            buttons: [{ text: 'Schließen', handler: () => dialog.close() }]
+        });
+        dialog.mon(this, 'destroy', () => dialog.destroy());
+        dialog.show();
+        dialog.setLoading('Änderungsverlauf wird geladen …');
+        try {
+            const data = await this.request('history?' + new URLSearchParams({ email }));
+            if (!dialog.destroyed && !dialog.destroying) {
+                dialog.down('grid').getStore().loadData(data.events.flatMap(event => event.changes.map(change => ({
+                    ...change, at: event.at, by: event.by, initial: event.initial
+                }))));
+            }
+        } catch (error) {
+            if (!dialog.destroyed && !dialog.destroying) {
+                dialog.close();
+                this.showError(error);
+            }
+        } finally {
+            if (!dialog.destroyed && !dialog.destroying) {
+                dialog.setLoading(false);
+            }
+        }
     },
 
     initComponent: function () {

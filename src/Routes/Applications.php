@@ -92,6 +92,10 @@ class Applications extends RouteWrapper
             });
         }, ['get'], true, [], static::scope());
 
+        Route::add(static::PATH . '/history', static function () {
+            self::respond(static fn() => self::recordHistory(self::db(), self::email($_GET['email'] ?? null)));
+        }, ['get'], true, [], static::scope());
+
         Route::add(static::PATH . '/record', static function () {
             self::respond(static function () {
                 $db = self::db();
@@ -222,12 +226,12 @@ class Applications extends RouteWrapper
         }
     }
 
-    private static function formProjection(array $fields): array
+    private static function formProjection(array $fields, string $tableAlias = 'a'): array
     {
         $sql = '';
         $paths = [];
         foreach (array_values($fields) as $index => $field) {
-            $sql .= ', json_value(a.form, ?) as form_value_' . $index;
+            $sql .= ', json_value(' . $tableAlias . '.form, ?) as form_value_' . $index;
             $paths[] = '$.' . json_encode($field['field_name'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         }
         return [$sql, $paths];
@@ -311,6 +315,79 @@ class Applications extends RouteWrapper
         return self::select($db, 'select a.email, a.state, cast(a.form as binary) as form '
             . 'from vm_application a ' . self::releasedJoin() . ' where a.email = ?'
             . ($lock ? ' for update' : ''), [$email])->fetch_assoc();
+    }
+
+    private static function recordHistory(mysqli $db, string $email): array
+    {
+        $fields = self::fields($db);
+        [$projection, $paths] = self::formProjection($fields, 'h');
+        $rows = self::select($db, 'select h.email, h.state, h.created_at, h.updated_at, h.last_updated_by,
+                h.row_start as valid_from, h.row_end as valid_until, states.name as state_label' . $projection . '
+            from vm_application for system_time all as h
+            join vm_application a on a.email = h.email ' . self::releasedJoin() . '
+            left join vm_application_states states on states.id = h.state
+            where h.email = ? order by h.row_start desc', [...$paths, $email]);
+        $current = $rows->fetch_assoc();
+        if ($current === null) {
+            return self::failure(404, 'Dieser Datensatz ist nicht verfügbar.');
+        }
+
+        $labels = [
+            'email' => 'E-Mail',
+            'state' => 'Status',
+            'created_at' => 'Angelegt am',
+            'updated_at' => 'Geändert am',
+            'last_updated_by' => 'Zuletzt geändert von',
+        ];
+        $events = [];
+        while (true) {
+            $previous = $rows->fetch_assoc();
+            // A gap separates a deleted record from a later reuse of the same address.
+            if ($previous !== null && $previous['valid_until'] !== $current['valid_from']) {
+                $previous = null;
+            }
+            $changes = [];
+            foreach ($labels as $key => $label) {
+                $before = $previous[$key] ?? null;
+                $after = $current[$key];
+                if ($before !== $after) {
+                    $changes[] = [
+                        'label' => $label,
+                        'before' => $key === 'state' ? self::historyState($previous) : $before,
+                        'after' => $key === 'state' ? self::historyState($current) : $after,
+                    ];
+                }
+            }
+            foreach ($fields as $index => $field) {
+                $key = 'form_value_' . $index;
+                $before = $previous[$key] ?? null;
+                $after = $current[$key];
+                if ($before !== $after) {
+                    $changes[] = ['label' => $field['field_label'], 'before' => $before, 'after' => $after];
+                }
+            }
+            if ($changes !== []) {
+                $events[] = [
+                    'at' => $current['valid_from'],
+                    'by' => $current['last_updated_by'],
+                    'initial' => $previous === null,
+                    'changes' => $changes,
+                ];
+            }
+            if ($previous === null) {
+                break;
+            }
+            $current = $previous;
+        }
+        return ['events' => array_reverse($events)];
+    }
+
+    private static function historyState(?array $row): ?string
+    {
+        if (($row['state'] ?? null) === null) {
+            return null;
+        }
+        return $row['state_label'] === null ? (string) $row['state'] : $row['state_label'] . ' (' . $row['state'] . ')';
     }
 
     private static function fields(mysqli $db): array

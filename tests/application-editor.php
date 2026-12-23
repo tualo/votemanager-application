@@ -126,6 +126,7 @@ namespace {
     Applications::register();
     expect((Route::$routes['get /votemanager-application/record'] ?? null) === [true, 'votemanager-application.read'], 'Read requires session and scope');
     expect((Route::$routes['get /votemanager-application/export'] ?? null) === [true, 'votemanager-application.read'], 'Export requires the same access as the list');
+    expect((Route::$routes['get /votemanager-application/history'] ?? null) === [true, 'votemanager-application.read'], 'History requires the same access as the list');
     expect((Route::$routes['post /votemanager-application/record'] ?? null) === [true, 'votemanager-application.write'], 'Write requires session and scope');
     expect((Route::$routes['post /votemanager-application/decision'] ?? null) === [true, 'votemanager-application.write'], 'Decision requires session and write scope');
     $_GET = ['search' => 'example', 'start' => '0'];
@@ -266,6 +267,43 @@ namespace {
         }
     } else {
         echo "XLSX checks skipped: load the Composer autoloader with php -d auto_prepend_file=/path/to/vendor/autoload.php.\n";
+    }
+
+    $db->query('drop temporary table vm_application');
+    $db->query('create table vm_application (
+        email varchar(255) primary key, state int, form json not null, last_updated_by varchar(255),
+        created_at timestamp default current_timestamp(), updated_at timestamp default current_timestamp() on update current_timestamp()
+    ) with system versioning');
+    try {
+        $db->query("set timestamp = unix_timestamp('2025-01-01 10:00:00')");
+        $db->execute_query("insert into vm_application (email, state, form) values (?, 1, '{\"name\":\"Gelöscht\"}')", [$email]);
+        $db->query("set timestamp = unix_timestamp('2025-01-02 10:00:00')");
+        $db->execute_query('delete from vm_application where email = ?', [$email]);
+        $db->query("set timestamp = unix_timestamp('2025-01-03 10:00:00')");
+        $db->execute_query("insert into vm_application (email, state, form, last_updated_by)
+            values (?, 1, '{\"name\":\"Vorher\",\"birthday\":\"2000-01-01\",\"hidden\":\"privat\"}', ?)", [$email, $email]);
+        $db->query("set timestamp = unix_timestamp('2025-01-04 10:00:00')");
+        $db->execute_query("update vm_application set state = 2, form = '{\"name\":\"Nachher\",\"hidden\":\"privat\"}',
+            last_updated_by = 'test-user' where email = ?", [$email]);
+        $db->query("set timestamp = unix_timestamp('2025-01-05 10:00:00')");
+        $db->execute_query("update vm_application set form = '{\"name\":\"Nachher\",\"hidden\":\"neu\"}',
+            updated_at = updated_at where email = ?", [$email]);
+        $history = $call('recordHistory', $db, $email)['events'];
+        expect(count($history) === 2 && $history[0]['initial'] && !$history[1]['initial']
+            && str_starts_with($history[0]['at'], '2025-01-03 10:00:00')
+            && str_starts_with($history[1]['at'], '2025-01-04 10:00:00')
+            && $history[1]['by'] === 'test-user', 'History is chronological and excludes revisions from an earlier lifecycle or without visible changes');
+        $changes = array_column($history[1]['changes'], null, 'label');
+        expect($changes['Status'] === ['label' => 'Status', 'before' => 'Eingereicht (1)', 'after' => 'Angenommen (2)']
+            && $changes['Name'] === ['label' => 'Name', 'before' => 'Vorher', 'after' => 'Nachher']
+            && $changes['Geburtstag']['before'] === '2000-01-01' && $changes['Geburtstag']['after'] === null
+            && !isset($changes['Verborgen'], $changes['form']), 'History reports changes and removals, without hidden fields or raw JSON');
+        $db->query('update vm_application_states set use_in_form = 0 where id = 2');
+        expect($call('recordHistory', $db, $email)['success'] === false && http_response_code() === 404,
+            'History is inaccessible when the current record is not released, even if a past version was released');
+    } finally {
+        $db->query('set timestamp = default');
+        $db->query('drop table vm_application');
     }
 
     echo "Application editor checks passed.\n";

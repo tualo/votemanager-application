@@ -215,6 +215,13 @@ die Stammdaten aus `vm_application` ohne die JSON-Spalte `form`, gefolgt von all
 im Backoffice sichtbaren Formularfeldern mit ihrem Label als Überschrift. Ein Feld
 muss dafür nicht als Listenspalte aktiviert sein.
 
+Das Uhrsymbol in der Spalte **Verlauf** öffnet die gespeicherten Änderungen
+chronologisch, beginnend mit dem ersten gespeicherten Stand. Der Dialog zeigt
+Zeitpunkt, Bearbeiter sowie alte und neue Werte der Tabellenspalten (ohne `form`)
+und der im Backoffice sichtbaren Formularfelder. Er ist nur für aktuell
+freigegebene Datensätze verfügbar und benötigt die MariaDB-Systemversionierung
+von `vm_application`.
+
 Mit Leserecht auf `mail_inbox` erscheint in der Übersicht bei passenden
 Absenderadressen die Schaltfläche **Nachrichten**. Sie öffnet die DS-Liste
 des Posteingangs mit einem exakten Filter auf die E-Mail-Adresse. Voraussetzung
