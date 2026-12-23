@@ -272,18 +272,21 @@ class Applications extends RouteWrapper
 
     private static function listColumns(mysqli $db): array
     {
-        $rows = self::select($db, 'select field_name, field_label, field_list_filter
+        $rows = self::select($db, 'select field_name, field_label, field_type, field_list_filter
             from ' . static::FIELD_TABLE . '
             where field_backend_visible = 1 and field_list_visible = 1
             order by sort_order, field_name')->fetch_all(MYSQLI_ASSOC);
         $columns = [];
         foreach ($rows as $row) {
             $key = 'form_' . $row['field_name'];
+            $type = str_starts_with($row['field_type'], 'combobox_')
+                ? strtolower(substr($row['field_type'], strlen('combobox_'))) . '_searchlistfilter'
+                : 'string';
             $columns[$key] = [
                 'dataIndex' => $key,
                 'field_name' => $row['field_name'],
                 'label' => $row['field_label'],
-                'filterable' => (bool) $row['field_list_filter'],
+                'filterType' => $row['field_list_filter'] ? $type : null,
             ];
         }
         return $columns;
@@ -306,15 +309,33 @@ class Applications extends RouteWrapper
         $sql = '';
         $params = [];
         foreach ($filters as $filter) {
+            $error = 'Ungültiger oder nicht freigegebener Listenfilter.';
             if (!$filter instanceof stdClass || !is_string($filter->property ?? null)
-                || !($columns[$filter->property]['filterable'] ?? false)
-                || ($filter->operator ?? 'like') !== 'like' || !is_string($filter->value ?? null)
-                || strlen($filter->value) > 1020) {
-                throw new InvalidArgumentException('Ungültiger oder nicht freigegebener Listenfilter.');
+                || ($type = $columns[$filter->property]['filterType'] ?? null) === null) {
+                throw new InvalidArgumentException($error);
             }
-            $sql .= ' and locate(?, convert(json_value(a.form, ?) using utf8mb4) collate utf8mb4_unicode_ci) > 0';
-            $params[] = $filter->value;
-            $params[] = $paths[$filter->property];
+            $path = $paths[$filter->property];
+            $value = $filter->value ?? null;
+            if ($type === 'string') {
+                if (($filter->operator ?? 'like') !== 'like' || !is_string($value) || strlen($value) > 1020) {
+                    throw new InvalidArgumentException($error);
+                }
+                $sql .= ' and locate(?, convert(json_value(a.form, ?) using utf8mb4) collate utf8mb4_unicode_ci) > 0';
+                $params[] = $value;
+                $params[] = $path;
+                continue;
+            }
+            if (($filter->operator ?? null) !== 'in' || !is_array($value) || $value === []) {
+                throw new InvalidArgumentException($error);
+            }
+            $params[] = $path;
+            foreach ($value as $id) {
+                if ((!is_string($id) && !is_int($id)) || $id === '' || strlen((string) $id) > 1020) {
+                    throw new InvalidArgumentException($error);
+                }
+                $params[] = (string) $id;
+            }
+            $sql .= ' and binary json_value(a.form, ?) in (' . implode(', ', array_fill(0, count($value), '?')) . ')';
         }
         return [$sql, $params];
     }

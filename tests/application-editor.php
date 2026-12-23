@@ -170,7 +170,32 @@ namespace {
         } catch (InvalidArgumentException $expected) {
         }
     }
-    unset($_GET['filter']);
+    $db->query("update vm_application_fields set field_list_visible = 1, field_list_filter = 1 where field_name = 'ballot'");
+    $db->query("insert into vm_application (email, state, form) values
+        ('choices-07@example.invalid', 1, '{\"ballot\":\"07\"}'),
+        ('choices-7@example.invalid', 1, '{\"ballot\":\"7\"}'),
+        ('choices-70@example.invalid', 1, '{\"ballot\":\"70\"}'),
+        ('choices-8@example.invalid', 1, '{\"ballot\":8}')");
+    $_GET = ['search' => 'choices-', 'filter' => '[{"property":"form_ballot","operator":"in","value":[7,"8"]}]'];
+    $list = $call('listRecords', $db, false);
+    expect(array_column($list['metaData']['listColumns'], 'filterType', 'dataIndex') === [
+        'form_name' => 'string', 'form_birthday' => null, 'form_ballot' => 'stimmzettel_id_searchlistfilter',
+    ] && $list['total'] === 2 && array_column($list['data'], 'email') === ['choices-7@example.invalid', 'choices-8@example.invalid'],
+        'DS filter uses the generated type and exact ID membership; leading zeros and substrings do not match');
+    foreach ([
+        ['property' => 'form_name', 'operator' => 'in', 'value' => [7]],
+        ['property' => 'form_ballot', 'operator' => 'like', 'value' => '7'],
+        ['property' => 'form_ballot', 'operator' => 'in', 'value' => [[7]]],
+    ] as $invalid) {
+        $_GET['filter'] = json_encode([$invalid], JSON_THROW_ON_ERROR);
+        try {
+            $call('listRecords', $db, false);
+            throw new RuntimeException('Unexpected acceptance of an invalid DS filter');
+        } catch (InvalidArgumentException $expected) {
+        }
+    }
+    $db->query("delete from vm_application where locate('choices-', email) = 1");
+    $_GET = [];
     expect($call('loadRecord', $db, 'b@example.invalid') === null, 'Disabled record cannot be opened');
     $data = $call('editorData', $db, $call('loadRecord', $db, $email));
     expect(array_column($data['fields'], 'field_name') === ['name', 'birthday', 'flag', 'frozen', 'ballot', 'unregistered'], 'Hidden fields excluded, order preserved');
@@ -243,10 +268,12 @@ namespace {
                 [sprintf('export-%02d@example.invalid', $i), $form]);
         }
         $db->execute_query('insert into vm_application (email, state, form) values (?, 3, ?), (?, 1, ?), (?, 1, ?)',
-            ['export-hidden@example.invalid', $form, 'export-nonmatch@example.invalid', '{}', 'outside@example.invalid', $form]);
+            ['export-hidden@example.invalid', $form, 'export-nonmatch@example.invalid',
+                '{"name":"Exporttreffer","ballot":"7"}', 'outside@example.invalid', $form]);
         $db->query('update vm_application_states set use_in_form = 0 where id = 3');
         $_GET = ['search' => 'export-', 'start' => '50',
-            'filter' => '[{"property":"form_name","operator":"like","value":"treffer"}]'];
+            'filter' => '[{"property":"form_name","operator":"like","value":"treffer"},'
+                . '{"property":"form_ballot","operator":"in","value":["007"]}]'];
         $file = tmpfile();
         try {
             fwrite($file, $call('exportRecords', $db));

@@ -171,7 +171,7 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
                             dataIndex: column.dataIndex,
                             flex: 1,
                             sortable: false,
-                            ...(column.filterable ? { filter: { type: 'string' } } : {}),
+                            ...(column.filterType ? { filter: { type: column.filterType } } : {}),
                             renderer: (value, metadata, record) => Ext.String.htmlEncode(String(record.get('formValues')?.[column.dataIndex] ?? ''))
                         }))]);
                     }
@@ -232,11 +232,14 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
     },
 
     exportExcel: function (button) {
-        const proxy = this.store.getProxy();
+        const filters = this.store.getFilters().getRange();
         const params = new URLSearchParams({
-            search: this.down('#emailSearch').getValue(),
-            filter: proxy.encodeFilters(this.store.getFilters().getRange())
+            search: this.down('#emailSearch').getValue()
         });
+        if (filters.length > 0) {
+            const proxy = this.store.getProxy();
+            params.set(proxy.getFilterParam(), proxy.encodeFilters(filters));
+        }
         return this.downloadFile('export?' + params,
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', this.title + '.xlsx', button);
     },
