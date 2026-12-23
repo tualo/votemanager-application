@@ -236,7 +236,10 @@ Die Dokumente verwenden die derzeit im Backoffice sichtbaren Felddefinitionen
 mit ihren Labels, Sektionen und ihrer Reihenfolge. Auswahlfelder zeigen die
 gespeicherten IDs. Installieren Sie die Vorlage `vm-application-record-pdf` mit
 `./tm install-pug-votemanager-application --client=<MANDANT>` in `ds_pug_templates`.
-Die PDFs werden lokal gerendert; ein externer PDF-Dienst ist nicht erforderlich.
+Die PDFs werden mit dem lokalen Chromium aus `tualo/remotebrowser` gerendert.
+Dazu muss die lokale Browsershot-/Chromium-Umgebung eingerichtet sein; ein
+konfigurierter externer PDF-Dienst wird für diese Dokumente nicht aufgerufen.
+Lange Formularinhalte laufen über mehrere Seiten mit wiederholtem Kopfbereich.
 
 Mit Leserecht auf `mail_inbox` erscheint in der Übersicht bei passenden
 Absenderadressen die Schaltfläche **Nachrichten**. Sie öffnet die DS-Liste

@@ -1,33 +1,41 @@
-doctype html
-html(lang='de')
-    head
-        meta(charset='utf-8')
-        title= document.title
-        style.
-            @page { size: A4 portrait; margin: 18mm 18mm 20mm; }
-            body { font-family: "DejaVu Sans", sans-serif; font-size: 10pt; color: #23384d; }
-            header { border-bottom: 1px solid #8799a8; padding-bottom: 10pt; margin-bottom: 14pt; }
-            h1 { font-size: 18pt; margin: 0 0 8pt; }
-            h2 { font-size: 13pt; margin: 14pt 0 6pt; page-break-after: avoid; }
-            .record-meta p { margin: 3pt 0; }
-            .record-field { border-bottom: 1px solid #d5dfe6; padding: 5pt 0; }
-            .record-field dt { font-weight: bold; page-break-after: avoid; }
-            .record-field dd { margin: 2pt 0 0; white-space: pre-wrap; overflow-wrap: break-word; }
-    body
-        header
-            h1= document.title
-            .record-meta
-                p E-Mail: #{document.email}
-                p Status: #{document.status}
-                p Stand: #{document.stand}
-        each section in document.sections
-            section
-                if section.label
-                    h2= section.label
-                dl
-                    each field in section.fields
-                        .record-field
-                            dt= field.label
-                            dd= field.value
-        if !document.sections.length
-            p Für diese Ansicht sind keine Formularfelder konfiguriert.
+extends printable_page
+block append config
+    - pageTitle=document.title
+    - pageFormat='A4'
+    - pageOrientation='portrait'
+    - pageNumbers=true
+
+block pageheader
+    include wm_berichte_header
+block pagefooter
+    // footer information goes here
+block append css
+    if pageNumbers
+        include printable_page_css_page_numbers
+    style.
+        @page { size: A4 portrait; margin: 12mm 18mm 20mm; }
+        body { margin: 0; font-family: "DejaVu Sans", sans-serif; font-size: 10pt; color: #23384d; }
+        .header { left: 0; right: 0; }
+        .pagetemplate > table > tfoot { display: none; }
+        h2 { font-size: 13pt; margin: 14pt 0 6pt; page-break-after: avoid; }
+        .record-meta p { margin: 3pt 0; }
+        .record-field { border-bottom: 1px solid #d5dfe6; padding: 5pt 0; }
+        .record-field dt { font-weight: bold; page-break-after: avoid; }
+        .record-field dd { margin: 2pt 0 0; white-space: pre-wrap; overflow-wrap: break-word; }
+
+block pagecontent
+    .record-meta
+        p E-Mail: #{document.email}
+        p Status: #{document.status}
+        p Stand: #{document.stand}
+    each section in document.sections
+        section
+            if section.label
+                h2= section.label
+            dl
+                each field in section.fields
+                    .record-field
+                        dt= field.label
+                        dd= field.value
+    if !document.sections.length
+        p Für diese Ansicht sind keine Formularfelder konfiguriert.

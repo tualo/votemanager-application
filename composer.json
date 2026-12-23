@@ -20,15 +20,15 @@
   "minimum-stability": "dev",
   "require": {
     "php": ">=8.2",
-    "dompdf/dompdf": "~3.1.0",
     "phpoffice/phpspreadsheet": "^5.7",
     "tualo/cms": ">1.0.12",
     "tualo/extjscmplr": "^1.0",
     "tualo/pug-texts": "^1.0",
+    "tualo/remotebrowser": "^1.2.21",
     "tualo/sass": ">=1.0.20",
     "tualo/mail": ">=1.0",
     "tualo/system-settings": ">=1.0",
     "tualo/mail-inbox": ">=1.0"
   },
-  "version": "1.0.59"
+  "version": "1.0.60"
 }

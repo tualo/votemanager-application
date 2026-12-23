@@ -2,8 +2,6 @@
 
 namespace Tualo\Office\VoteManagerApplication\Routes;
 
-use Dompdf\Dompdf;
-use Dompdf\Options;
 use Exception;
 use Generator;
 use InvalidArgumentException;
@@ -25,6 +23,7 @@ use Tualo\Office\DS\Scopes\DSReadScope;
 use Tualo\Office\Mail\PugMail;
 use Tualo\Office\PUG\PUG2;
 use Tualo\Office\PugTexts\Pug\Text;
+use Tualo\Office\RemoteBrowser\RemotePDF;
 use Tualo\Office\VoteManagerApplication\Scopes\ApplicationReadScope;
 use Tualo\Office\VoteManagerApplication\Scopes\ApplicationWriteScope;
 
@@ -552,12 +551,10 @@ class Applications extends RouteWrapper
     {
         try {
             $html = (new PUG2(App::get('session')->getDB()))->render('vm-application-record-pdf', ['document' => $document]);
-            $pdf = new Dompdf(new Options(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans']));
-            $pdf->setPaper('A4', 'portrait');
-            $pdf->loadHtml($html, 'UTF-8');
-            $pdf->render();
-            $pdf->getCanvas()->page_text(470, 810, 'Seite {PAGE_NUM} / {PAGE_COUNT}', $pdf->getFontMetrics()->getFont('DejaVu Sans'), 9);
-            return $pdf->output();
+            return RemotePDF::browsershot(null)
+                ->setHtml($html)
+                ->setOption('preferCSSPageSize', true)
+                ->pdf();
         } catch (Exception $e) {
             throw new RuntimeException('Das Kandidatur-PDF konnte nicht erstellt werden.', previous: $e);
         }
