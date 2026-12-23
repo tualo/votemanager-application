@@ -112,7 +112,7 @@ end//
 
 delimiter ;
 
-alter table vm_application add column if not exists  last_updated_by varchar(255) null;
+-- alter table vm_application add column if not exists  last_updated_by varchar(255) null;
 update vm_application set  last_updated_by = email where last_updated_by is null;
 
 /* ds-Registrierung: ohne diese Metadaten laufen dstable()-Lese-/Schreibzugriffe
