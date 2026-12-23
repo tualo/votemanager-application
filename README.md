@@ -208,9 +208,11 @@ Die Textfilter suchen ohne Beachtung der Groß-/Kleinschreibung in den
 gespeicherten JSON-Werten über alle freigegebenen Seiten hinweg. Mehrere
 Spaltenfilter und die E-Mail-Suche werden mit UND kombiniert. Für DS-Comboboxen
 bietet das Spaltenmenü eine durchsuchbare Mehrfachauswahl mit den Namen der
-Optionen. Liste und Excel-Export filtern nach den exakt gewählten IDs; in der
-Tabellenspalte steht weiterhin die gespeicherte ID. Die Rolle benötigt Leserechte
-auf dem jeweiligen DS-Auswahldatensatz, damit die Optionen geladen werden können.
+Optionen. In der Tabellenspalte zeigt der generische DS-Renderer die Bezeichnung,
+sofern er vorhanden ist; sonst erscheint die gespeicherte ID. Liste und
+Excel-Export filtern nach den exakt gewählten IDs, und Excel exportiert die
+gespeicherten Werte. Damit Bezeichnungen und Optionen geladen werden können,
+benötigt die Rolle Leserechte auf dem jeweiligen DS-Auswahldatensatz.
 
 **Excel exportieren** lädt alle Treffer der aktuellen E-Mail-Suche und
 Spaltenfilter als `.xlsx`, auch über die sichtbare Seite hinaus. Die Datei enthält

@@ -180,6 +180,8 @@ namespace {
     $list = $call('listRecords', $db, false);
     expect(array_column($list['metaData']['listColumns'], 'filterType', 'dataIndex') === [
         'form_name' => 'string', 'form_birthday' => null, 'form_ballot' => 'stimmzettel_id_searchlistfilter',
+    ] && array_column($list['metaData']['listColumns'], 'renderer', 'dataIndex') === [
+        'form_name' => null, 'form_birthday' => null, 'form_ballot' => 'ds_stimmzettel_id',
     ] && $list['total'] === 2 && array_column($list['data'], 'email') === ['choices-7@example.invalid', 'choices-8@example.invalid'],
         'DS filter uses the generated type and exact ID membership; leading zeros and substrings do not match');
     foreach ([

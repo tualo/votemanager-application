@@ -172,7 +172,13 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
                             flex: 1,
                             sortable: false,
                             ...(column.filterType ? { filter: { type: column.filterType } } : {}),
-                            renderer: (value, metadata, record) => Ext.String.htmlEncode(String(record.get('formValues')?.[column.dataIndex] ?? ''))
+                            renderer: (value, metadata, record, rowIndex, colIndex, store, gridView) => {
+                                const id = record.get('formValues')?.[column.dataIndex];
+                                const renderer = column.renderer && Ext.util.Format[column.renderer];
+                                return id != null && id !== '' && typeof renderer === 'function'
+                                    ? renderer(id, metadata, record, rowIndex, colIndex, store, gridView, true)
+                                    : Ext.String.htmlEncode(String(id ?? ''));
+                            }
                         }))]);
                     }
                 }

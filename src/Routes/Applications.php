@@ -279,14 +279,16 @@ class Applications extends RouteWrapper
         $columns = [];
         foreach ($rows as $row) {
             $key = 'form_' . $row['field_name'];
-            $type = str_starts_with($row['field_type'], 'combobox_')
-                ? strtolower(substr($row['field_type'], strlen('combobox_'))) . '_searchlistfilter'
-                : 'string';
+            $dropdown = str_starts_with($row['field_type'], 'combobox_')
+                ? substr($row['field_type'], strlen('combobox_'))
+                : null;
+            $type = $dropdown === null ? 'string' : strtolower($dropdown) . '_searchlistfilter';
             $columns[$key] = [
                 'dataIndex' => $key,
                 'field_name' => $row['field_name'],
                 'label' => $row['field_label'],
                 'filterType' => $row['field_list_filter'] ? $type : null,
+                'renderer' => $dropdown === null ? null : 'ds_' . $dropdown,
             ];
         }
         return $columns;
