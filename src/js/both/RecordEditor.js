@@ -1,5 +1,7 @@
 Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
     extend: 'Ext.grid.Panel',
+    requires: ['Ext.grid.filters.Filters'],
+    plugins: [{ ptype: 'gridfilters' }],
     title: 'Bewerbungen',
     routePath: './votemanager-application/',
     editorTitle: 'Bewerbung',
@@ -56,10 +58,30 @@ Ext.define('Tualo.VoteManagerApplication.RecordEditor', {
 
     initComponent: function () {
         const view = this;
+        const baseColumns = Ext.clone(view.columns);
         view.store = Ext.create('Ext.data.Store', {
             autoDestroy: true,
-            fields: ['email', 'state', { name: 'has_inbox_mail', type: 'boolean' }],
+            fields: ['email', 'state', 'formValues', { name: 'has_inbox_mail', type: 'boolean' }],
             pageSize: 50,
+            remoteFilter: true,
+            listeners: {
+                metachange: function (store, meta) {
+                    if (view.listColumnsConfigured || !Array.isArray(meta.listColumns)) {
+                        return;
+                    }
+                    view.listColumnsConfigured = true;
+                    if (meta.listColumns.length) {
+                        view.reconfigure(store, [...baseColumns, ...meta.listColumns.map(column => ({
+                            text: Ext.String.htmlEncode(column.label),
+                            dataIndex: column.dataIndex,
+                            flex: 1,
+                            sortable: false,
+                            ...(column.filterable ? { filter: { type: 'string' } } : {}),
+                            renderer: (value, metadata, record) => Ext.String.htmlEncode(String(record.get('formValues')?.[column.dataIndex] ?? ''))
+                        }))]);
+                    }
+                }
+            },
             proxy: {
                 type: 'ajax',
                 url: view.routePath + 'records',

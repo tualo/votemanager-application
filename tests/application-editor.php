@@ -101,12 +101,14 @@ namespace {
     $db->query('create temporary table vm_application_fields_types (field_type varchar(255) primary key)');
     $db->query('create temporary table vm_application_fields (
         field_name varchar(255) primary key, field_label varchar(255), field_type varchar(255),
-        field_section varchar(255), field_required int, field_backend_visible int, field_backend_editable int, sort_order int
+        field_section varchar(255), field_required int, field_backend_visible int, field_backend_editable int, sort_order int,
+        field_list_visible boolean not null default 0, field_list_filter boolean not null default 0
     )');
     $db->query("insert into vm_application_states values (1, 'Eingereicht', 1), (2, 'Angenommen', 0), (3, 'Abgelehnt', 0)");
     $db->query("insert into vm_application_fields_types values
         ('text'), ('boolean'), ('date'), ('combobox_stimmzettel_id'), ('combobox_unregistered_id')");
-    $db->query("insert into vm_application_fields values
+    $db->query("insert into vm_application_fields
+        (field_name, field_label, field_type, field_section, field_required, field_backend_visible, field_backend_editable, sort_order) values
         ('name', 'Name', 'text', 'Person', 1, 1, 1, 0),
         ('birthday', 'Geburtstag', 'date', 'Person', 0, 1, 1, 1),
         ('flag', 'Merkmal', 'boolean', 'Person', 1, 1, 1, 2),
@@ -142,6 +144,29 @@ namespace {
     $matched = $call('listRecords', $db, true);
     expect($matched['total'] === 1 && count($matched['data']) === 1
         && $matched['data'][0]['has_inbox_mail'] === 1, 'Matching messages show one indicator without duplicating a record');
+    expect($matched['metaData']['listColumns'] === [] && (array) $matched['data'][0]['formValues'] === [], 'Extra columns are opt-in');
+    $db->query("update vm_application_fields set field_list_visible = 1, field_list_filter = field_name <> 'birthday'
+        where field_name in ('name', 'birthday', 'hidden')");
+    $_GET['filter'] = '[{"property":"form_name","operator":"like","value":"ORH"}]';
+    $filtered = $call('listRecords', $db, true);
+    expect($filtered['total'] === 1 && array_column($filtered['metaData']['listColumns'], 'dataIndex') === ['form_name', 'form_birthday']
+        && (array) $filtered['data'][0]['formValues'] === ['form_name' => 'Vorher', 'form_birthday' => null],
+        'Filter matches the displayed JSON value case-insensitively; missing fields are empty and hidden fields stay hidden');
+    $_GET['start'] = 1;
+    $next = $call('listRecords', $db, true);
+    expect($next['total'] === 1 && $next['data'] === [], 'The count uses the same filter before paging');
+    $_GET['start'] = 0;
+    $_GET['filter'] = '[{"property":"form_name","operator":"like","value":"nicht vorhanden"}]';
+    expect($call('listRecords', $db, true)['total'] === 0, 'Non-matching records are excluded from the count');
+    foreach (['form_hidden', 'form_birthday', 'form_unknown'] as $property) {
+        $_GET['filter'] = json_encode([['property' => $property, 'value' => 'x']], JSON_THROW_ON_ERROR);
+        try {
+            $call('listRecords', $db, false);
+            throw new RuntimeException('Unexpected acceptance of a non-filterable field');
+        } catch (InvalidArgumentException $expected) {
+        }
+    }
+    unset($_GET['filter']);
     expect($call('loadRecord', $db, 'b@example.invalid') === null, 'Disabled record cannot be opened');
     $data = $call('editorData', $db, $call('loadRecord', $db, $email));
     expect(array_column($data['fields'], 'field_name') === ['name', 'birthday', 'flag', 'frozen', 'ballot', 'unregistered'], 'Hidden fields excluded, order preserved');

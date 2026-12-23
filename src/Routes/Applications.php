@@ -137,18 +137,84 @@ class Applications extends RouteWrapper
         if (!is_string($search) || strlen($search) > 1020 || $start === false) {
             throw new InvalidArgumentException('Ungültige Such- oder Seitenparameter.');
         }
-        $where = 'from vm_application a ' . self::releasedJoin() . ' where locate(?, a.email) > 0';
-        $total = self::select($db, 'select count(*) ' . $where, [$search])->fetch_row();
+        $columns = self::listColumns($db);
+        $paths = [];
+        $select = '';
+        foreach (array_values($columns) as $index => $column) {
+            $paths[$column['dataIndex']] = '$.' . json_encode($column['field_name'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            $select .= ', json_value(a.form, ?) as form_value_' . $index;
+        }
+        [$filterSql, $filterParams] = self::listFilters($columns, $paths);
+        $where = 'from vm_application a ' . self::releasedJoin() . ' where locate(?, a.email) > 0' . $filterSql;
+        $params = [$search, ...$filterParams];
+        $total = self::select($db, 'select count(*) ' . $where, $params)->fetch_row();
         $inboxMatch = $canReadInbox
             ? 'exists (select 1 from mail_inbox m
                 where m.from_address = convert(a.email using utf8mb4) collate utf8mb4_unicode_ci)'
             : '0';
         $data = self::select($db, 'select a.email, s.name as state, a.last_updated_by, a.updated_at, '
-            . $inboxMatch . ' as has_inbox_mail ' . $where . ' order by a.email limit 50 offset ?', [
-            $search,
-            $start,
-        ])->fetch_all(MYSQLI_ASSOC);
-        return ['data' => $data, 'total' => (int) $total[0]];
+            . $inboxMatch . ' as has_inbox_mail' . $select . ' ' . $where . ' order by a.email limit 50 offset ?',
+            [...array_values($paths), ...$params, $start])->fetch_all(MYSQLI_ASSOC);
+        foreach ($data as &$row) {
+            $values = new stdClass();
+            foreach (array_values($columns) as $index => $column) {
+                $key = 'form_value_' . $index;
+                $values->{$column['dataIndex']} = $row[$key];
+                unset($row[$key]);
+            }
+            $row['formValues'] = $values;
+        }
+        unset($row);
+        return ['data' => $data, 'total' => (int) $total[0], 'metaData' => ['listColumns' => array_values($columns)]];
+    }
+
+    private static function listColumns(mysqli $db): array
+    {
+        $rows = self::select($db, 'select field_name, field_label, field_list_filter
+            from ' . static::FIELD_TABLE . '
+            where field_backend_visible = 1 and field_list_visible = 1
+            order by sort_order, field_name')->fetch_all(MYSQLI_ASSOC);
+        $columns = [];
+        foreach ($rows as $row) {
+            $key = 'form_' . $row['field_name'];
+            $columns[$key] = [
+                'dataIndex' => $key,
+                'field_name' => $row['field_name'],
+                'label' => $row['field_label'],
+                'filterable' => (bool) $row['field_list_filter'],
+            ];
+        }
+        return $columns;
+    }
+
+    private static function listFilters(array $columns, array $paths): array
+    {
+        $encoded = $_GET['filter'] ?? '[]';
+        if (!is_string($encoded) || strlen($encoded) > 32768) {
+            throw new InvalidArgumentException('Ungültige Listenfilter.');
+        }
+        try {
+            $filters = json_decode($encoded, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw new InvalidArgumentException('Ungültige Listenfilter.', previous: $e);
+        }
+        if (!is_array($filters)) {
+            throw new InvalidArgumentException('Ungültige Listenfilter.');
+        }
+        $sql = '';
+        $params = [];
+        foreach ($filters as $filter) {
+            if (!$filter instanceof stdClass || !is_string($filter->property ?? null)
+                || !($columns[$filter->property]['filterable'] ?? false)
+                || ($filter->operator ?? 'like') !== 'like' || !is_string($filter->value ?? null)
+                || strlen($filter->value) > 1020) {
+                throw new InvalidArgumentException('Ungültiger oder nicht freigegebener Listenfilter.');
+            }
+            $sql .= ' and locate(?, convert(json_value(a.form, ?) using utf8mb4) collate utf8mb4_unicode_ci) > 0';
+            $params[] = $filter->value;
+            $params[] = $paths[$filter->property];
+        }
+        return [$sql, $params];
     }
 
     protected static function email(mixed $value): string

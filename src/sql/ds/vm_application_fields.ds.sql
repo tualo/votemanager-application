@@ -23,6 +23,8 @@ INSERT IGNORE INTO `ds_access` (`append`,`delete`,`read`,`role`,`table_name`,`wr
 INSERT IGNORE INTO `ds_access` (`append`,`delete`,`read`,`role`,`table_name`,`write`) VALUES ('1','1','1','administration','vm_application_fields','1') ;
 INSERT IGNORE INTO `ds_column_form_label` (`active`,`allowempty`,`column_name`,`fieldgroup`,`field_path`,`flex`,`hidden`,`label`,`language`,`position`,`table_name`,`xtype`) VALUES
 ('1','0','field_backend_visible','','Allgemein/Angaben','1','0','Im Backoffice sichtbar','DE','6','vm_application_fields','checkbox'),
-('1','0','field_backend_editable','','Allgemein/Angaben','1','0','Im Backoffice bearbeitbar','DE','7','vm_application_fields','checkbox');
+('1','0','field_backend_editable','','Allgemein/Angaben','1','0','Im Backoffice bearbeitbar','DE','7','vm_application_fields','checkbox'),
+('1','0','field_list_visible','','Allgemein/Angaben','1','0','In der Liste anzeigen','DE','8','vm_application_fields','checkbox'),
+('1','0','field_list_filter','','Allgemein/Angaben','1','0','Im Grid filtern','DE','9','vm_application_fields','checkbox');
 REPLACE INTO `docsystem_ds` (`table_name`) VALUES ('vm_application_fields') ; 
 SET FOREIGN_KEY_CHECKS=1;

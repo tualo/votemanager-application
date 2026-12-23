@@ -187,6 +187,28 @@ Bei DS-Comboboxen (z. B. `combobox_stimmzettel_id`) akzeptiert der Editor nur
 IDs, die über den konfigurierten DS-Store lesbar sind. Optionale Felder dürfen
 wie bisher leer bleiben.
 
+#### Formularfelder als Listenspalten
+
+In der **Bewerbung-Feldliste** (`vm_application_fields`) pro Feld **In der
+Liste anzeigen** (`field_list_visible`) einschalten. **Im Grid filtern**
+(`field_list_filter`) ergänzt im Spaltenmenü einen optionalen Textfilter. Beide
+Optionen sind standardmäßig aus und greifen nur bei **Im Backoffice sichtbar**.
+Die Zusatzspalten folgen `sort_order`. Nach einer Konfigurationsänderung die
+Liste neu öffnen.
+
+Beispiel für bereits konfigurierte Felder:
+
+```sql
+update vm_application_fields
+set field_list_visible = 1, field_list_filter = 1
+where field_backend_visible = 1 and field_name in ('vorname', 'name', 'firma');
+```
+
+Die Textfilter suchen ohne Beachtung der Groß-/Kleinschreibung in den
+gespeicherten JSON-Werten über alle freigegebenen Seiten hinweg. Mehrere
+Spaltenfilter und die E-Mail-Suche werden mit UND kombiniert. Bei Auswahlfeldern
+wird die gespeicherte ID angezeigt und gefiltert, nicht der Name der Option.
+
 Mit Leserecht auf `mail_inbox` erscheint in der Übersicht bei passenden
 Absenderadressen die Schaltfläche **Nachrichten**. Sie öffnet die DS-Liste
 des Posteingangs mit einem exakten Filter auf die E-Mail-Adresse. Voraussetzung
