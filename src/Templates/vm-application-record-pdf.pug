@@ -17,25 +17,42 @@ block append css
         body { margin: 0; font-family: "DejaVu Sans", sans-serif; font-size: 10pt; color: #23384d; }
         .header { left: 0; right: 0; }
         .pagetemplate > table > tfoot { display: none; }
-        h2 { font-size: 13pt; margin: 14pt 0 6pt; page-break-after: avoid; }
+        h2 { font-size: 13pt; margin: 14pt 0 6pt; /* page-break-after: avoid;*/ }
         .record-meta p { margin: 3pt 0; }
         .record-field { border-bottom: 1px solid #d5dfe6; padding: 5pt 0; }
         .record-field dt { font-weight: bold; page-break-after: avoid; }
         .record-field dd { margin: 2pt 0 0; white-space: pre-wrap; overflow-wrap: break-word; }
+        .record-field-label { font-weight: bold; page-break-after: avoid; }
+        .record-field-value { margin: 2pt 0 0; white-space: pre-wrap; overflow-wrap: break-word; }
+
+        tbody.record    { page-break-inside:avoid; page-break-after:auto }
+        th{text-align: start;}
+        td{vertical-align: top; padding-top: 2mm;padding-right: 5mm;}
+        
 
 block pagecontent
-    .record-meta
-        p E-Mail: #{document.email}
-        p Status: #{document.status}
-        p Stand: #{document.stand}
-    each section in document.sections
-        section
-            if section.label
-                h2= section.label
-            dl
+    table
+        thead
+            tr
+                th(colspan=2)
+                    .record-meta
+                        p E-Mail: #{document.email}
+                        p Status: #{document.status}
+                        p Stand: #{document.stand}
+        each section in document.sections
+            tbody.record
+                tr
+                    th(colspan=2)
+                        if section.label
+                            h2= section.label
                 each field in section.fields
-                    .record-field
-                        dt= field.label
-                        dd= field.value
+                    if (strpos(field.xtype,'combobox_')===0)
+                        tr.record
+                            td.record-field-label= field.label
+                            td.record-field-value= dsDisplayData(field.xtype,field.value)
+                    else
+                        tr.record
+                            td.record-field-label= field.label
+                            td.record-field-value= field.value
     if !document.sections.length
         p Für diese Ansicht sind keine Formularfelder konfiguriert.
