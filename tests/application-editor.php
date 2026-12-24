@@ -80,11 +80,14 @@ namespace Tualo\Office\DS {
 namespace {
     use Tualo\Office\Basic\Route;
     use Tualo\Office\Basic\TualoApplication;
+    use Tualo\Office\VoteManagerApplication\ApplicationEditorException;
     use Tualo\Office\VoteManagerApplication\Routes\Applications;
 
     require __DIR__ . '/../src/Scopes/ApplicationReadScope.php';
     require __DIR__ . '/../src/Scopes/ApplicationWriteScope.php';
     require __DIR__ . '/../../ds/src/Scopes/DSReadScope.php';
+    require __DIR__ . '/../src/ApplicationEditorException.php';
+    require __DIR__ . '/../src/ApplicationEditor.php';
     require __DIR__ . '/../src/Routes/Applications.php';
 
     function expect(bool $condition, string $message): void
@@ -135,7 +138,17 @@ namespace {
     $form = '{"name":"Vorher","flag":"1","hidden":"intern","frozen":"fix","other":{"n":18446744073709551615}}';
     $db->execute_query('insert into vm_application (email, state, form) values (?, 1, ?), (?, 2, ?)',
         [$email, $form, 'b@example.invalid', '{}']);
-    $call = static fn(string $method, mixed ...$args) => (new ReflectionMethod(Applications::class, $method))->invoke(null, ...$args);
+    $editor = (new ReflectionMethod(Applications::class, 'editor'))->invoke(null);
+    $call = static function (string $method, mixed ...$args) use ($editor): mixed {
+        if (in_array($method, ['listRecords', 'exportRecords'], true)) {
+            $args[] = $_GET;
+        }
+        try {
+            return $editor->$method(...$args);
+        } catch (ApplicationEditorException $e) {
+            return ['status' => $e->getCode()];
+        }
+    };
 
     Applications::register();
     expect((Route::$routes['get /votemanager-application/record'] ?? null) === [true, 'votemanager-application.read'], 'Read requires session and scope');
@@ -220,7 +233,7 @@ namespace {
         'email' => $email, 'version' => $data['version'], 'changes' => (object) $changes,
     ]);
     foreach (['hidden', 'frozen', 'other'] as $name) {
-        expect($save([$name => 'update'])['success'] === false && http_response_code() === 403, 'Uneditable change rejected');
+        expect($save([$name => 'update']) === ['status' => 403], 'Uneditable change rejected');
     }
     foreach ([['name' => ' '], ['birthday' => '2025-02-29'], ['ballot' => '8'], ['ballot' => '07'],
         ['ballot' => ['7']], ['unregistered' => '7']] as $invalid) {
@@ -236,13 +249,13 @@ namespace {
     expect($decoded === ['name' => 'Neu', 'flag' => '0', 'hidden' => 'intern', 'frozen' => 'fix',
         'other' => ['n' => '18446744073709551615'], 'ballot' => '7'], 'JSON patch preserves unrelated fields and precision');
     expect((int) $saved['state'] === 1, 'Save did not change status');
-    expect($save(['name' => 'Veraltet'])['success'] === false && http_response_code() === 409, 'Stale writes are rejected');
+    expect($save(['name' => 'Veraltet']) === ['status' => 409], 'Stale writes are rejected');
     $latest = $call('editorData', $db, $saved);
     expect($call('saveRecord', $db, (object) [
         'email' => $email, 'version' => $latest['version'], 'changes' => (object) ['ballot' => ''],
     ]) === [], 'Optional DS value can be cleared');
     $db->query('update vm_application_states set use_in_form = 0 where id = 1');
-    expect($save(['name' => 'Gesperrt'])['success'] === false && http_response_code() === 404, 'Revoked record cannot be saved');
+    expect($save(['name' => 'Gesperrt']) === ['status' => 404], 'Revoked record cannot be saved');
 
     $db->query('update vm_application_states set use_in_form = 1 where id = 1');
     $db->query("insert into vm_application (email, state, form) values ('reject@example.invalid', 1, '{}')");
@@ -255,8 +268,8 @@ namespace {
     ], $send);
     $current = static fn(string $address) => $db->execute_query('select state, last_updated_by from vm_application where email = ?', [$address])->fetch_assoc();
     $version = static fn(string $address) => $call('editorData', $db, $call('loadRecord', $db, $address))['version'];
-    expect($decide($email, $data['version'], 'accept', $notify)['success'] === false
-        && http_response_code() === 409 && $sent === [], 'Stale decision never sends mail');
+    expect($decide($email, $data['version'], 'accept', $notify) === ['status' => 409]
+        && $sent === [], 'Stale decision never sends mail');
     try {
         $decide($email, $version($email), '2', $notify);
         throw new RuntimeException('Raw status accepted as decision');
@@ -266,13 +279,13 @@ namespace {
     $before = $current($email);
     expect($decide($email, $acceptVersion, 'accept', static function (): void {
         throw new RuntimeException('Simulated mail failure');
-    })['success'] === false && http_response_code() === 502
+    }) === ['status' => 502]
         && $current($email) === $before, 'Failed delivery rolls back status and audit fields');
     expect($decide($email, $acceptVersion, 'accept', $notify) === []
         && $current($email) === ['state' => 2, 'last_updated_by' => 'test-user'], 'Acceptance records status and actor');
     $db->query('update vm_application_states set use_in_form = 1 where id = 2');
-    expect($decide($email, $version($email), 'reject', $notify)['success'] === false
-        && http_response_code() === 409, 'Exposing an accepted status does not allow a second decision');
+    expect($decide($email, $version($email), 'reject', $notify) === ['status' => 409],
+        'Exposing an accepted status does not allow a second decision');
     $rejected = 'reject@example.invalid';
     expect($decide($rejected, $version($rejected), 'reject', $notify) === []
         && $current($rejected)['state'] === 3, 'Rejection records status 3');
@@ -378,13 +391,13 @@ namespace {
             && $currentFields['Name'] === 'Nachträglich korrigiert' && $currentFields['Merkmal'] === 'Ja',
             'Current PDF uses the actual current version');
         $db->query("insert into vm_application (email, state, form) values ('never@example.invalid', 2, '{}')");
-        expect($call('recordPdfData', $db, 'never@example.invalid', true)['success'] === false && http_response_code() === 404,
+        expect($call('recordPdfData', $db, 'never@example.invalid', true) === ['status' => 404],
             'An acceptance without a recorded submission does not produce a submission PDF');
         $db->query('update vm_application_states set use_in_form = 0 where id = 2');
-        expect($call('recordHistory', $db, $email)['success'] === false && http_response_code() === 404,
+        expect($call('recordHistory', $db, $email) === ['status' => 404],
             'History is inaccessible when the current record is not released, even if a past version was released');
-        expect($call('recordPdfData', $db, $email, true)['success'] === false
-            && $call('recordPdfData', $db, $email, false)['success'] === false && http_response_code() === 404,
+        expect($call('recordPdfData', $db, $email, true) === ['status' => 404]
+            && $call('recordPdfData', $db, $email, false) === ['status' => 404],
             'Neither PDF is available once the current record is no longer released');
     } finally {
         $db->query('set timestamp = default');

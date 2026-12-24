@@ -161,6 +161,11 @@ Sachbearbeitung.
 
 ### Eingeschränkte Sachbearbeitung im Backoffice
 
+Die gemeinsame Editorlogik für Bewerbungen und Kandidaturen liegt in
+[`ApplicationEditor`](src/ApplicationEditor.php). Die
+[`Bewerbungsroute`](src/Routes/Applications.php) registriert die Endpunkte,
+prüft die HTTP-Zugriffsrechte und übergibt die Anfragen an den Editor.
+
 1. Nach der Aktualisierung `./tm install-sql-votemanager-application --client=<MANDANT>`
    und für das klassische ExtJS-Backoffice `./tm compile --client=<MANDANT>` ausführen.
 2. In `vm_application_states` für die gewünschten Zustände „Im Backoffice-Formular
